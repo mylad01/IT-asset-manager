@@ -3,6 +3,8 @@
 
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
 import env from '../config/env.js';
 import logger from '../utils/logger.js';
 
@@ -58,6 +60,7 @@ class ConnectionManager {
     }
     this.state = State.CONNECTING;
     try {
+      fs.mkdirSync(path.dirname(path.resolve(env.DB_PATH)), { recursive: true });
       this.db = await open({ filename: env.DB_PATH, driver: sqlite3.Database });
       await this.db.exec('PRAGMA journal_mode = WAL');
       await this.db.exec('PRAGMA synchronous = NORMAL');

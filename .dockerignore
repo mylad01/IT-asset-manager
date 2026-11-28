@@ -1,15 +1,51 @@
+# Version control & local metadata
+.git
+.gitignore
+.gitattributes
+.github
+.devcontainer
+.superpowers
+.agents
+.claude
+.freebuff
+.pm2
+skills-lock.json
+
+# Dependencies, build output, & local runtime artifacts
 node_modules
 dist
 logs
 backups
 delivery
-.git
 .env
 .env.*
 !.env.example
 *.sqlite
-*.sqlite-wal
-*.sqlite-shm
-uploads/*
-!uploads/.gitkeep
-.superpowers
+*.sqlite-*
+*.log
+
+# Uploads (created at runtime under UPLOADS_DIR)
+uploads
+
+# Documentation & planning files
+*.md
+PLAN.MD
+LICENSE
+
+# Tests, load tests, and dev-only tooling
+tests
+docs
+scripts/loadTests
+scripts/.runtime
+scripts/test*
+scripts/uiSmoke.mjs
+scripts/doctor.js
+scripts/cleanDelivery.js
+scripts/checkBraces.js
+scripts/findUnmatched.js
+scripts/releaseNotes.js
+scripts/verify*
+test-security.ps1
+ecosystem.config.cjs
+nodemon.json
+conv-umzug.js

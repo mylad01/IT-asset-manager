@@ -189,9 +189,30 @@ npm start
 
 Visit **`http://localhost:3000`** (single-port production mode) or **`http://localhost:5174`** (Vite dev mode) in your browser.
 
+### 🐳 Docker & Production Compose
+
+Run the full production build (compiled React SPA + Express API + WebSockets + SQLite) in a non-root container with persistent storage under `/data`:
+
+```bash
+# 1. Generate a strong JWT_SECRET and start the stack
+JWT_SECRET=$(openssl rand -hex 32) docker compose up -d --build
+
+# 2. Check container health (polls /api/health)
+docker compose ps
+```
+
+- **Persistent volume**: `docker-compose.yml` mounts `studio_it_data` at `/data` and sets `DB_PATH=/data/database.sqlite`, `UPLOADS_DIR=/data/uploads`, `LOG_DIR=/data/logs`, and `BACKUP_PATH=/data/backups` so SQLite (including `-conversations-archive.sqlite`), uploads, logs, and backups survive container restarts and recreations.
+- **First-run setup**: Because `NODE_ENV=production` skips automatic dev user seeding, visit `http://localhost:3000` after first boot to create your Root Admin account through the setup wizard.
+- **Optional demo seeding** (for staging/evaluation only — stop the running container first so SQLite's single-writer lock is respected):
+  ```bash
+  docker compose stop app
+  docker compose run --rm -e NODE_ENV=development app sh -c "npm run seed:users && npm run seed:tickets && npm run seed:bulk"
+  docker compose start app
+  ```
+
 ### ☁️ One-Click Cloud Launch
 - **GitHub Codespaces**: Click **Open in GitHub Codespaces** above (or **Code → Codespaces → Create codespace on main**). The `.devcontainer/devcontainer.json` setup installs packages, seeds the SQLite database, builds the frontend, starts the server on port `3000`, and opens the app automatically.
-- **Docker / Render**: Includes a production `Dockerfile` and `render.yaml` for one-click cloud hosting.
+- **Render**: Includes a multi-stage `Dockerfile` and `render.yaml` (`runtime: docker`, `healthCheckPath: /api/health`, auto-generated `JWT_SECRET`). Note that Render's `free` plan uses ephemeral container storage; attach a Render Persistent Disk at `/data` and set `DB_PATH`, `UPLOADS_DIR`, `LOG_DIR`, and `BACKUP_PATH` (see commented block in `render.yaml`) for durable persistence.
 
 ---
 

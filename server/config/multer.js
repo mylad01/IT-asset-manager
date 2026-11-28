@@ -1,13 +1,15 @@
 import multer from 'multer';
-import { resolve } from 'path';
+import fs from 'node:fs';
 import crypto from 'crypto';
 import { extForImageMime } from '../utils/uploadSafety.js';
+import { uploadsRoot } from '../utils/uploadPaths.js';
 
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, resolve('uploads/'));
+    const dest = uploadsRoot();
+    fs.mkdir(dest, { recursive: true }, (err) => cb(err, dest));
   },
   filename: function (req, file, cb) {
     // The stored extension is derived from the VALIDATED Content-Type, never

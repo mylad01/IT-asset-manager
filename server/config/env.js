@@ -83,6 +83,8 @@ const env = {
   WRITE_RATE_LIMIT_MAX: parseInt(process.env.WRITE_RATE_LIMIT_MAX, 10) || 300,
   // Backup configuration
   BACKUP_PATH: process.env.BACKUP_PATH || './backups',
+  // Uploads root directory (override with UPLOADS_DIR in containerized/isolated deployments)
+  UPLOADS_DIR: process.env.UPLOADS_DIR || './uploads',
   // Disk-full hardening: WAL size cap in MB (0 disables the cap; unset/blank
   // = default 256). When the -wal file exceeds this, the checkpoint loop
   // forces a TRUNCATE checkpoint so the WAL cannot silently eat the last

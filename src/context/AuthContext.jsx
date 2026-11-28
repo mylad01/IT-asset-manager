@@ -29,19 +29,21 @@ export const AuthProvider = ({ children }) => {
       if (storedUser && storedToken) {
         setUser(storedUser);
         setToken(storedToken);
-        
-        // Check if setup is pending
-        try {
-          const { ok, data } = await api.get('/api/setup/status', { showToast: false });
-          if (ok && data?.status === 'SETUP_PENDING') {
-            setSetupPending(true);
-            setUser(null);
-            setToken(null);
-            clearStoredAuth();
-          }
-        } catch (err) {
-          console.warn('Setup status check failed:', err);
+      }
+
+      // Always check if first-run setup is pending (even on a fresh browser
+      // with no stored credentials, otherwise fresh production boots show Login
+      // while 0 users exist in the database).
+      try {
+        const { ok, data } = await api.get('/api/setup/status', { showToast: false });
+        if (ok && data?.status === 'SETUP_PENDING') {
+          setSetupPending(true);
+          setUser(null);
+          setToken(null);
+          clearStoredAuth();
         }
+      } catch (err) {
+        console.warn('Setup status check failed:', err);
       }
       setLoading(false);
     };

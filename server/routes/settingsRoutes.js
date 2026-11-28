@@ -8,6 +8,7 @@ import { testBackupPath } from '../services/backupService.js';
 import { runAutoArchiveOnce } from '../services/conversationArchiveService.js';
 import { readStoredBrand } from '../services/brandingService.js';
 import { extForImageMime, validateImageFile, discardUploaded } from '../utils/uploadSafety.js';
+import { uploadsRoot } from '../utils/uploadPaths.js';
 
 const router = express.Router();
 
@@ -33,11 +34,12 @@ router.use((req, res, next) => (
 // derived from the VALIDATED mimetype (never originalname), and content is
 // magic-byte checked below — the stored-XSS family from security review
 // 2026-10-12 #1 also applied to this upload path.
-const BRAND_DIR = path.resolve('uploads', 'branding');
+const getBrandDir = () => path.join(uploadsRoot(), 'branding');
 const brandUpload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => {
-      fs.mkdir(BRAND_DIR, { recursive: true }, (err) => cb(err, BRAND_DIR));
+      const dir = getBrandDir();
+      fs.mkdir(dir, { recursive: true }, (err) => cb(err, dir));
     },
     filename: (_req, file, cb) => {
       const ext = extForImageMime(file.mimetype) || '.bin';
@@ -133,8 +135,9 @@ router.post('/branding/logo', requireRoot, (req, res, next) => {
       await settingsModel.set('brand_logo', `/uploads/branding/${req.file.filename}`);
       // Best-effort cleanup of the replaced file (do not fail the request).
       if (previous && previous.startsWith('/uploads/branding/')) {
-        const old = path.resolve(path.join('uploads', 'branding', path.basename(previous)));
-        if (old.startsWith(BRAND_DIR) && old !== path.resolve(path.join('uploads', 'branding', req.file.filename))) {
+        const brandDir = getBrandDir();
+        const old = path.resolve(brandDir, path.basename(previous));
+        if (old.startsWith(`${brandDir}${path.sep}`) && old !== path.resolve(brandDir, req.file.filename)) {
           fs.unlink(old, () => {});
         }
       }

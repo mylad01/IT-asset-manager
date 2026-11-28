@@ -1,4 +1,5 @@
 import pino from 'pino';
+import fs from 'node:fs';
 import path, { resolve } from 'path';
 import env from '../config/env.js';
 
@@ -62,6 +63,7 @@ const buildLogger = () => {
   }
 
   // Production: multistream → stdout + app log file + error log file
+  fs.mkdirSync(logDir, { recursive: true });
   const streams = [
     // Stream 1: stdout — captured by process manager / container runtime
     { level: 'info', stream: process.stdout },

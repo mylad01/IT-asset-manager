@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import env from '../config/env.js';
 import logger from '../utils/logger.js';
+import { uploadsRoot } from '../utils/uploadPaths.js';
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
@@ -37,7 +38,7 @@ export function watchedPaths() {
   const dbPath = path.resolve(env.DB_PATH || './database.sqlite');
   return {
     primary: path.dirname(dbPath),
-    uploads: path.resolve('./uploads'),
+    uploads: uploadsRoot(),
     backups: path.resolve(env.BACKUP_PATH || './backups'),
   };
 }

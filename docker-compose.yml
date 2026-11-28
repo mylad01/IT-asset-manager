@@ -1,0 +1,29 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studio-it-sync
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # REQUIRED in production — override via `.env` or shell environment before deploying:
+      #   JWT_SECRET=$(openssl rand -hex 32) docker compose up -d
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env or environment before starting}"
+      # Set to your public origin in production (e.g. https://it.example.com); '*' reflects any Origin.
+      CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3000}"
+      # Optional: uncomment on first boot to auto-seed admin@studio.com / admin (skip Setup Wizard)
+      # SEED_DEFAULT_ADMIN: "1"
+      # Unified persistent storage under /data volume
+      DB_PATH: /data/database.sqlite
+      UPLOADS_DIR: /data/uploads
+      LOG_DIR: /data/logs
+      BACKUP_PATH: /data/backups
+    volumes:
+      - studio_it_data:/data
+
+volumes:
+  studio_it_data:

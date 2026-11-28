@@ -6,6 +6,7 @@ import * as setupService from '../services/setupService.js';
 const ALLOWED_PATHS = [
   '/auth/login',
   '/auth/logout',
+  '/branding',
   '/setup/status',
 ];
 

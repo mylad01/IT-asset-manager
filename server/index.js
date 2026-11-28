@@ -2,7 +2,8 @@ import express from 'express';                          // Express web framework
 import cors from 'cors';                                // Cross-Origin Resource Sharing middleware — allows frontend to call API
 import helmet from 'helmet';                            // Security headers middleware — sets CSP, HSTS, X-Frame-Options, etc.
 import { randomUUID } from 'node:crypto';                           // UUID generation for request IDs (not available in node:fs)
-import { readFileSync, writeFileSync, unlinkSync, mkdirSync, existsSync } from 'node:fs'; // Node.js filesystem operations for PID lock file
+import { writeFileSync, unlinkSync, mkdirSync, existsSync } from 'node:fs'; // Node.js filesystem operations for PID lock file
+import os from 'node:os';                                // Hostname for lock ownership metadata
 import { resolve, dirname } from 'node:path';           // Path utilities for constructing absolute lock file path
 import { fileURLToPath } from 'node:url';              // Convert import.meta.url to filesystem path for __dirname equivalent
 import env from './config/env.js';                      // Centralized environment configuration — loads .env, exports typed config object
@@ -20,6 +21,8 @@ import diskSpaceGuard from './middleware/diskSpaceGuard.js'; // Disk-full harden
 import { watchdogState, noteTickEnd, recordRestamp, initWatchdogEvents, appendWatchdogEvent } from './services/watchdogState.js'; // Live guard state for /api/health
 import { runDiskPreflight } from './services/diskSpaceService.js'; // Disk-full hardening: boot free-space preflight
 import { uploadsStaticHeaders, privateUploadsGuard } from './utils/uploadSafety.js'; // Serve-time hardening + private-subtree 404 for /uploads
+import { uploadsRoot, activeConversationsDir, archiveConversationsDir, leaveRequestsDir } from './utils/uploadPaths.js';
+import { PROCESS_INSTANCE_ID, getBootId, getProcStartTimeTicksSync, readLockInfo } from './utils/appLock.js';
 
 // ── Express Application Setup ──
 const app = express();                                  // Create the Express application instance
@@ -103,13 +106,19 @@ app.use(express.json({ limit: '256kb' }));             // Parse JSON bodies with
 // (404 here closes the unauthenticated-read hole verified 2026-10-13).
 // Ensure upload directories exist on fresh clones/containers so multer destinations never ENOENT
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-for (const relDir of ['uploads', 'uploads/conversations', 'uploads/archive/conversations', 'uploads/branding']) {
-  const absDir = resolve(PROJECT_ROOT, relDir);
+const UPLOADS_ROOT = uploadsRoot();
+for (const absDir of [
+  UPLOADS_ROOT,
+  activeConversationsDir(),
+  archiveConversationsDir(),
+  leaveRequestsDir(),
+  resolve(UPLOADS_ROOT, 'branding'),
+]) {
   if (!existsSync(absDir)) mkdirSync(absDir, { recursive: true });
 }
 
 app.use('/uploads', privateUploadsGuard);
-app.use('/uploads', express.static('uploads', { setHeaders: uploadsStaticHeaders })); // Public uploads with serve-time hardening (nosniff always; SVG behind script-blocking CSP sandbox; unknown/non-raster extensions forced to download)
+app.use('/uploads', express.static(UPLOADS_ROOT, { setHeaders: uploadsStaticHeaders })); // Public uploads with serve-time hardening (nosniff always; SVG behind script-blocking CSP sandbox; unknown/non-raster extensions forced to download)
 
 // ── HTTP Request Logging ──
 // pino-http logs every request with method, URL, status code, response time, and request ID.
@@ -158,7 +167,7 @@ app.use(errorHandler);                                  // Mount the error handl
 // During PM2 zero-downtime reloads, both old and new instances may coexist briefly.
 // This lock file ensures the new instance waits or exits if the old one is still running.
 
-const LOCK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'logs'); // Absolute path to the logs directory for the lock file
+const LOCK_DIR = resolve(env.LOG_DIR || './logs'); // Absolute path to the logs directory for the lock file
 // APP_LOCK_FILE lets isolated instances (test harnesses, load-test servers with
 // their own DB_PATH) use their own lock file instead of colliding with the dev
 // server's logs/.app.lock. Default stays logs/.app.lock for normal operation.
@@ -195,7 +204,7 @@ const acquireLock = async () => {
     if (existsSync(LOCK_FILE)) {                        // Lock file exists — another instance may be running
       const { isLockLive } = await import('./utils/appLock.js');
       const verdict = await isLockLive(LOCK_FILE);
-      if (verdict.live) {
+      if (verdict.live && verdict.pid !== process.pid) {
         // A live Node process holds the lock — treat it as the conflict it
         // claims to be, wait briefly for a graceful PM2 handoff, then die.
         const existingPid = verdict.pid;
@@ -234,15 +243,24 @@ const acquireLock = async () => {
 // Release the lock: remove the lock file on clean shutdown
 // Uses console.log instead of Pino logger — the logger's thread-stream may be broken
 // during shutdown, and a crash here would prevent lock file cleanup.
+const isOurLock = () => {
+  const info = readLockInfo(LOCK_FILE);
+  if (!info || info.pid !== process.pid) return { owned: false, lockPid: info?.pid ?? null };
+  if (info.meta.instance && info.meta.instance !== PROCESS_INSTANCE_ID) {
+    return { owned: false, lockPid: info.pid };
+  }
+  return { owned: true, lockPid: info.pid };
+};
+
 const releaseLock = () => {
   try {
     if (existsSync(LOCK_FILE)) {                        // Only delete if the lock file exists
-      const lockPid = parseInt(readFileSync(LOCK_FILE, 'utf-8').trim(), 10); // Read the PID from the lock file
-      if (lockPid === process.pid) {                    // Only delete OUR lock — not someone else's
+      const { owned, lockPid } = isOurLock();
+      if (owned) {                                      // Only delete OUR lock — not someone else's
         unlinkSync(LOCK_FILE);                          // Remove the lock file from disk
         console.log(`[shutdown] Lock file released (PID ${process.pid})`); // Use console — safe during shutdown
       } else {
-        // The lock file belongs to a different PID — this shouldn't happen, but log it for safety
+        // The lock file belongs to a different PID/instance — this shouldn't happen, but log it for safety
         console.warn(`[shutdown] Lock file belongs to PID ${lockPid}, not ours (${process.pid}) — skipping delete`); // Use console
       }
     }
@@ -285,12 +303,18 @@ const releaseLock = () => {
 // is shared with acquireLock() at boot, so the two paths cannot drift.
 const stampLock = () => {
   mkdirSync(dirname(LOCK_FILE), { recursive: true });  // Heals a deleted logs/ (or APP_LOCK_FILE parent) too
+  const bootId = getBootId();
+  const startTicks = getProcStartTimeTicksSync(process.pid);
   const lockMeta = [
     `pid=${process.pid}`,
     `ppid=${process.ppid ?? 0}`,
     `node=${process.execPath}`,
-    `exe=node.exe`,
+    `exe=${process.platform === 'win32' ? 'node.exe' : 'node'}`,
     `started=${new Date().toISOString()}`,
+    `instance=${PROCESS_INSTANCE_ID}`,
+    `host=${os.hostname()}`,
+    ...(bootId ? [`boot=${bootId}`] : []),
+    ...(startTicks ? [`starttime=${startTicks}`] : []),
     `argv0=${process.argv0 || 'server'}`,
   ].join(' ');
   writeFileSync(LOCK_FILE, `${process.pid}\n${lockMeta}\ncwd=${resolve(dirname(fileURLToPath(import.meta.url)), '..')}\n`, 'utf-8');
@@ -508,8 +532,8 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));  // SIGINT: sent by `pm2
 process.on('exit', () => {
   try {
     if (existsSync(LOCK_FILE)) {                        // Check if the lock file still exists
-      const lockPid = parseInt(readFileSync(LOCK_FILE, 'utf-8').trim(), 10); // Read the PID from the lock file
-      if (lockPid === process.pid) {                    // Only delete OUR lock — not someone else's
+      const { owned } = isOurLock();
+      if (owned) {                                      // Only delete OUR lock — not someone else's
         unlinkSync(LOCK_FILE);                          // Synchronously remove the lock file
         console.log(`[exit] Lock file cleaned up (PID ${process.pid})`); // Log cleanup for debugging
       }

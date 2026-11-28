@@ -9,6 +9,7 @@ import * as backupModel from '../models/backupModel.js';
 import { emit } from './notificationEvents.js';
 import { pushBackupProgress } from './wsServer.js';
 import logger from '../utils/logger.js';
+import { uploadsRoot } from '../utils/uploadPaths.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,7 +102,7 @@ async function createBackupZip(zipPath, stagingDbPath, onProgress) {
   onProgress?.(0.2);
 
   // Add uploads directory
-  const uploadsDir = path.resolve(__dirname, '../../uploads');
+  const uploadsDir = uploadsRoot();
   try {
     const uploadFiles = await getAllFiles(uploadsDir);
     for (let i = 0; i < uploadFiles.length; i++) {

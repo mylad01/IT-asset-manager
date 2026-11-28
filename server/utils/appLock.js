@@ -40,8 +40,58 @@
  *                             uses findListenerOwner)
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+
+/** Unique per-process instance identifier used to disambiguate PID reuse
+ *  across container restarts (where every restarted container gets PID 1). */
+export const PROCESS_INSTANCE_ID = randomUUID();
+
+let cachedBootId;
+/** Return Linux kernel boot_id (cached), or null on non-Linux hosts. */
+export function getBootId() {
+  if (cachedBootId !== undefined) return cachedBootId;
+  if (process.platform !== 'linux') {
+    cachedBootId = null;
+    return null;
+  }
+  try {
+    cachedBootId = fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf-8').trim() || null;
+  } catch {
+    cachedBootId = null;
+  }
+  return cachedBootId;
+}
+
+/** Extract field 22 (starttime in clock ticks) from /proc/<pid>/stat. */
+export function parseProcStatStartTime(raw) {
+  if (!raw) return null;
+  const rparen = raw.lastIndexOf(')');
+  if (rparen === -1) return null;
+  const rest = raw.slice(rparen + 1).trim().split(/\s+/);
+  // Field 3 ('state') is index 0 -> field 22 ('starttime') is index 19.
+  return rest[19] && /^\d+$/.test(rest[19]) ? rest[19] : null;
+}
+
+/** Synchronous self/PID starttime lookup on Linux (used by stampLock). */
+export function getProcStartTimeTicksSync(pid = process.pid) {
+  if (process.platform !== 'linux') return null;
+  try {
+    return parseProcStatStartTime(fs.readFileSync(`/proc/${pid}/stat`, 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+async function getProcStartTimeTicks(pid) {
+  if (process.platform !== 'linux') return null;
+  try {
+    return parseProcStatStartTime(await fs.promises.readFile(`/proc/${pid}/stat`, 'utf-8'));
+  } catch {
+    return null;
+  }
+}
 
 /** Run a command, resolve { stdout } (never rejects). */
 function run(cmd, args, timeoutMs = 10_000) {
@@ -90,7 +140,19 @@ export async function getProcessImage(pid) {
     const image = line.split('","')[0]?.replace(/^"/, '').trim().toLowerCase() || null;
     return { image, exists: !!image };
   }
-  // POSIX: read the comm link (fails when the process is gone).
+  if (process.platform === 'linux') {
+    try {
+      const comm = await fs.promises.readFile(`/proc/${pid}/comm`, 'utf-8');
+      const image = path.basename(comm.trim()).toLowerCase();
+      return image ? { image, exists: true } : { image: null, exists: false };
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || err.code === 'ESRCH')) {
+        return { image: null, exists: false };
+      }
+      // Fall through to ps if /proc is restricted or unavailable.
+    }
+  }
+  // POSIX fallback: read the comm column (fails when the process is gone).
   const { code, stdout } = await run('ps', ['-p', String(pid), '-o', 'comm=']);
   if (code !== 0 || !stdout.trim()) return { image: null, exists: false };
   return { image: path.basename(stdout.trim()).toLowerCase(), exists: true };
@@ -102,6 +164,10 @@ export async function getProcessImage(pid) {
  * exact when the writer stamped it (line 2), and falls back to accepting
  * node.exe/<any> node-ish image when the metadata line predates the format.
  *
+ * Also checks kernel boot_id and process instance ID so a container restarted
+ * with the same PID (e.g. PID 1 in Docker) never mistakes a leftover lock on
+ * a mounted volume for another live instance.
+ *
  * Returns { live, stale, pid, image, reason }:
  *   live  — a Node process from this repo holds the lock (conflict).
  *   stale — no live owner; safe to take over / delete / ignore.
@@ -109,10 +175,31 @@ export async function getProcessImage(pid) {
 export async function isLockLive(lockPath) {
   const info = readLockInfo(lockPath);
   if (!info) return { live: false, stale: true, pid: null, image: null, reason: 'unreadable-or-garbage' };
+
+  const currentBootId = getBootId();
+  if (info.meta.boot && currentBootId && info.meta.boot !== currentBootId) {
+    return { live: false, stale: true, pid: info.pid, image: null, reason: 'stale-boot-id' };
+  }
+
+  // In containers, a restarted process frequently gets PID 1 again. A lock
+  // carrying our own PID but a missing or different instance UUID cannot be
+  // a live conflict with another process in this PID namespace.
+  if (info.pid === process.pid && info.meta.instance !== PROCESS_INSTANCE_ID) {
+    return { live: false, stale: true, pid: info.pid, image: null, reason: 'stale-same-pid' };
+  }
+
   const { image, exists } = await getProcessImage(info.pid);
   if (!exists) return { live: false, stale: true, pid: info.pid, image, reason: 'pid-dead' };
   const isNode = image === 'node.exe' || image === 'node';
   if (!isNode) return { live: false, stale: true, pid: info.pid, image, reason: `foreign-image:${image}` };
+
+  if (info.meta.starttime && info.pid !== process.pid && process.platform === 'linux') {
+    const actualStart = await getProcStartTimeTicks(info.pid);
+    if (actualStart && actualStart !== info.meta.starttime) {
+      return { live: false, stale: true, pid: info.pid, image, reason: 'stale-pid-recycled' };
+    }
+  }
+
   // Metadata match (when present): the writer's exe path should still be
   // this repo's node. A node.exe from elsewhere is still treated as live —
   // killing or displacing an unknown Node holding "our" lock path is worse
@@ -166,20 +253,106 @@ export async function findListenerOwner(port) {
   return pids.length ? pids[pids.length - 1] : null;
 }
 
+/** Parse /proc/net/tcp or /proc/net/tcp6 content for LISTENING socket inodes on `port`. */
+export function parseProcNetTcpInodes(content, port) {
+  const inodes = new Set();
+  if (!content) return inodes;
+  const lines = content.split('\n');
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cols = line.split(/\s+/);
+    if (cols.length < 10) continue;
+    // Column 3 is socket state: 0A = TCP_LISTEN.
+    if (cols[3].toUpperCase() !== '0A') continue;
+    const colon = cols[1].lastIndexOf(':');
+    if (colon <= 0) continue;
+    const localPort = parseInt(cols[1].slice(colon + 1), 16);
+    if (localPort !== port) continue;
+    const inode = cols[9];
+    if (inode && inode !== '0' && /^\d+$/.test(inode)) inodes.add(inode);
+  }
+  return inodes;
+}
+
+/** Find Linux PIDs holding any socket inode in `inodes` via /proc/<pid>/fd. */
+async function findPidsHoldingSocketInodes(inodes) {
+  if (!inodes.size) return [];
+  const pids = [];
+  let procEntries;
+  try {
+    procEntries = await fs.promises.readdir('/proc');
+  } catch {
+    return pids;
+  }
+  for (const entry of procEntries) {
+    if (!/^\d+$/.test(entry)) continue;
+    const pid = parseInt(entry, 10);
+    if (!Number.isInteger(pid) || pid <= 0) continue;
+    let fds;
+    try {
+      fds = await fs.promises.readdir(`/proc/${entry}/fd`);
+    } catch {
+      continue; // vanished PID or unprivileged process
+    }
+    for (const fd of fds) {
+      try {
+        const target = await fs.promises.readlink(`/proc/${entry}/fd/${fd}`);
+        const m = target.match(/^socket:\[(\d+)\]$/);
+        if (m && inodes.has(m[1])) {
+          pids.push(pid);
+          break;
+        }
+      } catch {
+        // fd closed mid-scan or unreadable
+      }
+    }
+  }
+  return pids;
+}
+
 /**
- * ALL distinct PIDs currently LISTENING on a TCP port (Windows-safe netstat
- * parse). SO_REUSEADDR-style duplicates mean a port can have MORE than one
- * listener — consumers deciding "is this port mine / safe" must see the full
- * set, not just the newest line (findListenerOwner keeps the last line for
- * backwards compatibility).
+ * ALL distinct PIDs currently LISTENING on a TCP port.
+ * Windows: netstat -ano -p tcp.
+ * Linux: /proc/net/tcp + /proc/net/tcp6 + /proc/<pid>/fd (zero external tool deps).
+ * Other POSIX (e.g. macOS): lsof fallback.
  */
 export async function findListenerOwners(port) {
-  const { stdout } = await run('netstat', ['-ano', '-p', 'tcp'], 15_000);
-  const re = new RegExp(`:${port}\\s+.*LISTENING`, 'i');
+  if (process.platform === 'win32') {
+    const { stdout } = await run('netstat', ['-ano', '-p', 'tcp'], 15_000);
+    const re = new RegExp(`:${port}\\s+.*LISTENING`, 'i');
+    const pids = [];
+    for (const line of stdout.split('\n')) {
+      if (!re.test(line) || !/\d+\s*$/.test(line)) continue;
+      const pid = parseInt(line.trim().split(/\s+/).pop(), 10);
+      if (Number.isInteger(pid) && pid > 0 && !pids.includes(pid)) pids.push(pid);
+    }
+    return pids;
+  }
+
+  if (process.platform === 'linux') {
+    const inodes = new Set();
+    let procReadable = false;
+    for (const procFile of ['/proc/net/tcp', '/proc/net/tcp6']) {
+      try {
+        const content = await fs.promises.readFile(procFile, 'utf-8');
+        procReadable = true;
+        for (const inode of parseProcNetTcpInodes(content, port)) inodes.add(inode);
+      } catch {
+        // tcp6 may be absent if IPv6 is disabled
+      }
+    }
+    if (procReadable) {
+      return findPidsHoldingSocketInodes(inodes);
+    }
+  }
+
+  // Fallback for macOS / non-procfs POSIX
+  const { code, stdout } = await run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], 10_000);
+  if (code !== 0 || !stdout.trim()) return [];
   const pids = [];
   for (const line of stdout.split('\n')) {
-    if (!re.test(line) || !/\d+\s*$/.test(line)) continue;
-    const pid = parseInt(line.trim().split(/\s+/).pop(), 10);
+    const pid = parseInt(line.trim(), 10);
     if (Number.isInteger(pid) && pid > 0 && !pids.includes(pid)) pids.push(pid);
   }
   return pids;
@@ -234,7 +407,28 @@ export async function listNodeCommands() {
     if (code === 0 && /CommandLine=/i.test(clean)) return parseWmicList(clean);
     return [];
   }
-  // POSIX: one ps sweep, filter to node.
+  if (process.platform === 'linux') {
+    try {
+      const entries = await fs.promises.readdir('/proc');
+      const out = [];
+      for (const entry of entries) {
+        if (!/^\d+$/.test(entry)) continue;
+        try {
+          const raw = await fs.promises.readFile(`/proc/${entry}/cmdline`, 'utf-8');
+          const cmd = raw.split('\u0000').join(' ').trim();
+          if (cmd && /(^|\/)node(\s|$|\b)/.test(cmd)) {
+            out.push({ pid: parseInt(entry, 10), command: cmd.toLowerCase() });
+          }
+        } catch {
+          // vanished or unreadable process
+        }
+      }
+      return out;
+    } catch {
+      // fall through to ps
+    }
+  }
+  // POSIX fallback: one ps sweep, filter to node.
   const { stdout } = await run('ps', ['-eo', 'pid=,command='], 10_000);
   const out = [];
   for (const line of stdout.split('\n')) {

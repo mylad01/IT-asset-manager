@@ -50,12 +50,8 @@ export async function up(db) {
   await db.run(`INSERT OR IGNORE INTO system_settings (key, value) VALUES (?, ?)`, ['conversation_storage_quota_mb', '0']);
 
   // ── 4. Storage trees ──
-  const fs = await import('fs');
-  const path = await import('path');
-  const archiveDir = path.default.join(process.cwd(), 'uploads', 'archive', 'conversations');
-  if (!fs.default.existsSync(archiveDir)) {
-    fs.default.mkdirSync(archiveDir, { recursive: true });
-  }
+  const { ensureConversationDirs } = await import('../../utils/uploadPaths.js');
+  ensureConversationDirs();
 }
 
 export async function down(db) {

@@ -19,9 +19,9 @@ export async function up(db) {
       await db.run('INSERT OR IGNORE INTO asset_types (name) VALUES (?)', [type]);
     }
   }
-  // In production, skip the built-in root admin so the first-time setup wizard
-  // creates the real admin account. Dev/staging keep the seeded admin for convenience.
-  if (process.env.NODE_ENV !== 'production') {
+  // In production, skip the built-in root admin by default so the first-time setup
+  // wizard creates the real admin account (set SEED_DEFAULT_ADMIN=1 to opt in).
+  if (process.env.NODE_ENV !== 'production' || process.env.SEED_DEFAULT_ADMIN === '1') {
     const rootPasswordHash = await bcrypt.hash('admin', 10);
     await db.run("INSERT OR IGNORE INTO users (name, email, role, password_hash, requires_password_change) VALUES ('admin', 'admin@studio.com', 'IT Admin', ?, 0)", [rootPasswordHash]);
   }

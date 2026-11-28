@@ -11,5 +11,20 @@ services:
         value: "3000"
       - key: JWT_SECRET
         generateValue: true
+      # Set to your deployed frontend URL (e.g. https://it-asset-manager.onrender.com)
       - key: CORS_ORIGIN
         value: "*"
+      # Optional: on paid Render plans with a Persistent Disk mounted at /data,
+      # uncomment these to persist SQLite, uploads, logs, and backups across redeploys:
+      # - key: DB_PATH
+      #   value: /data/database.sqlite
+      # - key: UPLOADS_DIR
+      #   value: /data/uploads
+      # - key: LOG_DIR
+      #   value: /data/logs
+      # - key: BACKUP_PATH
+      #   value: /data/backups
+    # disk:
+    #   name: studio-it-data
+    #   mountPath: /data
+    #   sizeGB: 1

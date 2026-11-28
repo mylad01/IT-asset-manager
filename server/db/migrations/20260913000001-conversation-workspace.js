@@ -109,12 +109,8 @@ export async function up(db) {
   await db.run(`INSERT OR IGNORE INTO system_settings (key, value) VALUES (?, ?)`, ['conversation_auto_backup', '0']);
   await db.run(`INSERT OR IGNORE INTO system_settings (key, value) VALUES (?, ?)`, ['conversation_backup_interval', '24']);
 
-  const fs = await import('fs');
-  const path = await import('path');
-  const uploadsDir = path.default.join(process.cwd(), 'uploads', 'conversations');
-  if (!fs.default.existsSync(uploadsDir)) {
-    fs.default.mkdirSync(uploadsDir, { recursive: true });
-  }
+  const { ensureConversationDirs } = await import('../../utils/uploadPaths.js');
+  ensureConversationDirs();
 }
 
 export async function down(db) {

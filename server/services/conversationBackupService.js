@@ -9,6 +9,7 @@ import * as backupLogModel from '../models/conversationBackupLogModel.js';
 import { pushBackupProgress } from './wsServer.js';
 import logger from '../utils/logger.js';
 import { buildChecksumsManifest, manifestHashHex, MANIFEST_NAME, SIDECAR_SUFFIX } from '../utils/backupChecksums.js';
+import { activeConversationsDir, archiveConversationsDir } from '../utils/uploadPaths.js';
 // Every backup ZIP carries a SHA256SUMS manifest (sha256sum-compatible) so a
 // restored ZIP can be self-verified — see server/utils/backupChecksums.js.
 // Out-of-band tamper-evidence: a byte-exact SIDECAR copy of the manifest is
@@ -177,7 +178,7 @@ async function createConversationZip(zipPath, stagingDbPath, stagingArchivePath,
   }
   onProgress?.(0.3);
 
-  const convUploadsDir = path.resolve(process.cwd(), 'uploads', 'conversations');
+  const convUploadsDir = activeConversationsDir();
   try {
     const files = await getAllFiles(convUploadsDir);
     for (let i = 0; i < files.length; i++) {
@@ -193,7 +194,7 @@ async function createConversationZip(zipPath, stagingDbPath, stagingArchivePath,
 
   // Archived attachment files live in uploads/archive/conversations —
   // include them as uploads-archive/ so a restore can rebuild both trees.
-  const archUploadsDir = path.resolve(process.cwd(), 'uploads', 'archive', 'conversations');
+  const archUploadsDir = archiveConversationsDir();
   try {
     const files = await getAllFiles(archUploadsDir);
     for (let i = 0; i < files.length; i++) {
