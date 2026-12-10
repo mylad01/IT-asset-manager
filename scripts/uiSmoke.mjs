@@ -148,27 +148,35 @@ if (bellBtn) {
 await page.goto(`${UI_BASE}/settings`, { waitUntil: 'domcontentloaded' });
   await delay(1500);
   const settingsText = await bodyText();
-  check('Settings shows On-Demand Backup + Notification Preferences',
-    /On-Demand Backup/.test(settingsText) && /Notification Preferences/.test(settingsText) && /Root Admin Only/.test(settingsText));
+  check('Settings shows On-Demand Backup + Notifications',
+    /On-Demand Backup/.test(settingsText) && /Notifications/.test(settingsText) && /Root Admin Only/.test(settingsText));
   await shot('05-settings-top.png');
 
-  // Toggle the two notification toggles and expect persistence confirmations
+  // Toggle the first two preference switches. They save per-user prefs through
+  // PUT /api/auth/preferences and confirm with a "Saved" chip — only the
+  // admin-only panels use the "Settings saved" toast.
   let toggleCount = 0;
   for (let i = 0; i < 2; i++) {
     await page.evaluate((idx) => {
       const inputs = document.querySelectorAll('input[type="checkbox"]');
       if (inputs[idx]) inputs[idx].click();
     }, i);
-    await delay(1200);
-    const afterText = await bodyText();
-    if (/Settings saved/.test(afterText)) toggleCount++;
+    // The chip appears after the save round-trip — poll instead of one shot.
+    let saved = false;
+    for (let wait = 0; wait < 5 && !saved; wait++) {
+      await delay(700);
+      saved = /\bSaved\b/.test(await bodyText());
+    }
+    if (saved) toggleCount++;
   }
-  check('notification toggles persist via Settings saved confirmation', toggleCount === 2, `saved ${toggleCount}/2`);
+  check('preference toggles persist via Saved confirmation', toggleCount === 2, `saved ${toggleCount}/2`);
 
   // Set a backup path and run a real backup from the UI
   const backupDir = path.join(SHOT_DIR, 'backups');
   await page.evaluate((val) => {
-    const input = [...document.querySelectorAll('input')].find((i) => i.type === 'text');
+    // The backup-path field is the text input carrying the NAS placeholder.
+    const texts = [...document.querySelectorAll('input')].filter((i) => i.type === 'text');
+    const input = texts.find((i) => /NAS|backup/i.test(i.placeholder || '')) || texts[0];
     if (!input) return false;
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     set.call(input, val);
@@ -219,8 +227,10 @@ await login(STAFF);
 body = await bodyText();
 const staffChecks = ['My Assigned Gear', 'Support Tickets'];
 check('staff logs in with staff nav', staffChecks.every((s) => body.includes(s)));
+// Settings is open to EVERY role (PLAN.MD §13 P3), so it is NOT an
+// admin-only item; User Access is.
 check('staff nav hides admin-only items',
-  !['IT Helpdesk', 'All Hardware', 'Settings', 'Scan Station', 'Consumables'].some((s) => body.includes(s)));
+  !['IT Helpdesk', 'All Hardware', 'User Access', 'Scan Station', 'Consumables'].some((s) => body.includes(s)));
 await shot('07-staff-dashboard.png');
 
 const staffRoutes = [['/my-assets', 'staff-my-assets', 'My Assigned Gear'], ['/my-tickets', 'staff-my-tickets', 'Support Tickets']];

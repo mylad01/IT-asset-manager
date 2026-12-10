@@ -10,6 +10,19 @@ export async function getAll() {
   `);
 }
 
+// Staff scope: only the assets assigned to the caller. Same shape as getAll
+// so the client renders both responses with one component.
+export async function getByAssignee(userId) {
+  const db = await getDb();
+  return db.all(`
+    SELECT assets.*, departments.name as dept, users.name as assigned_to
+    FROM assets
+    LEFT JOIN departments ON assets.dept_id = departments.id
+    LEFT JOIN users ON assets.assigned_to_user_id = users.id
+    WHERE assets.assigned_to_user_id = ?
+  `, [userId]);
+}
+
 export async function getById(id) {
   const db = await getDb();
   return db.get(`

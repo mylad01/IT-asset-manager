@@ -4,12 +4,8 @@
 .gitattributes
 .github
 .devcontainer
-.superpowers
-.agents
-.claude
 .freebuff
 .pm2
-skills-lock.json
 
 # Dependencies, build output, & local runtime artifacts
 node_modules
@@ -29,7 +25,6 @@ uploads
 
 # Documentation & planning files
 *.md
-PLAN.MD
 LICENSE
 
 # Tests, load tests, and dev-only tooling
@@ -45,7 +40,5 @@ scripts/checkBraces.js
 scripts/findUnmatched.js
 scripts/releaseNotes.js
 scripts/verify*
-test-security.ps1
 ecosystem.config.cjs
 nodemon.json
-conv-umzug.js

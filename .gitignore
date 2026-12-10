@@ -38,6 +38,12 @@
 # Contains: app.log, error.log, .app.lock (PID lock file)
 /logs/
 
+# ── AI Assistant / Agent Tooling ──
+# Local agent skill folders and lock files — not part of the product.
+.agents/
+.claude/
+skills-lock.json
+
 # ── PM2 Internal State ──
 # PM2 daemon internal state — process list, PID files, RPC sockets
 .pm2/

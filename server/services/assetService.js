@@ -8,7 +8,14 @@ import * as lifecycleModel from '../models/assetLifecycleModel.js';
 import { emit } from './notificationEvents.js';
 import { logChange } from './activityLogService.js';
 
-export async function getAll() {
+// Role scope for the inventory list: IT Admin, root and Read-Only see every
+// asset (Read-Only is a read-everything role), Staff sees only what is
+// assigned to them. The UI already hides All Hardware from Staff, so this
+// closes the API path the same way.
+export async function getAll(req) {
+  const user = req?.user;
+  const fullDirectory = user && (user.isRoot || user.role === 'IT Admin' || user.role === 'Read-Only');
+  if (!fullDirectory) return assetModel.getByAssignee(user?.id);
   return assetModel.getAll();
 }
 

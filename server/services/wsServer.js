@@ -1,9 +1,7 @@
-import ws from 'ws';
+import { WebSocketServer } from 'ws';
 import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import logger from '../utils/logger.js';
-
-const { Server: WebSocketServer } = ws;
 
 // WebSocket readyState constants
 const WebSocketReadyState = {

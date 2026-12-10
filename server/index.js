@@ -33,11 +33,35 @@ const app = express();                                  // Create the Express ap
 app.set('trust proxy', 1);                             // Trust the first proxy hop in the chain
 
 // ── Security Headers (Helmet) ──
-// Helmet sets various HTTP security headers. We disable CSP and cross-origin embedding
-// because this API serves a React SPA that loads assets cross-origin (e.g., uploaded files).
+// CSP is enabled with an explicit policy for this app:
+//   - the SPA is served same-origin, so 'self' covers its JS/CSS/images
+//   - 'unsafe-inline' is required by the pre-paint theme script injected into
+//     index.html and by inline style attributes Tailwind/themes write
+//   - connect-src allows the same-origin WebSocket (/ws)
+//   - img/media allow data: and blob: for QR codes and client-side previews
+// Cross-origin embedding stays disabled, and uploaded files keep their own
+// serve-time sandbox (see /uploads below).
 app.use(helmet({
-  contentSecurityPolicy: false,                         // Disabled — React SPA uses inline scripts/styles
-  crossOriginEmbedderPolicy: false,                     // Disabled — allows cross-origin resource embedding
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      fontSrc: ["'self'", "data:"],
+      mediaSrc: ["'self'", "blob:"],
+      connectSrc: ["'self'", "ws:", "wss:"],
+      workerSrc: ["'self'", "blob:"],
+      manifestSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameSrc: ["'none'"],
+      frameAncestors: ["'self'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,                     // Allows cross-origin resource embedding (uploaded files)
   crossOriginResourcePolicy: { policy: "cross-origin" } // Allow cross-origin resource access for uploaded files
 }));
 
@@ -82,7 +106,11 @@ app.use(cors({
 // Applied to all routes — prevents brute-force attacks and DDoS.
 // Configured in server/middleware/rateLimiters.js with per-IP tracking.
 // Mounted AFTER CORS so 429 responses include proper CORS headers.
-app.use(globalLimiter);                                 // Mount the global rate limiter on all incoming requests
+// The limiter guards the API, not the static bundle: mounting it app-wide
+// made every hashed JS/CSS chunk and upload count toward the per-IP cap, so
+// a handful of page loads in 15 minutes exhausted it and pages died on 429s
+// (and every user behind one NAT/proxy IP shared the same budget).
+app.use('/api', globalLimiter);                         // Mount the global rate limiter on the API
 
 // ── Disk-Full Guard ──
 // While the app volume is critically low on free space, WRITE requests to
@@ -137,6 +165,13 @@ if (env.LOG_DIR) {
     throw new Error('Intentional test error for logging verification'); // Unhandled error caught by errorHandler
   });
 }
+
+// ── API 404 Catch-All ──
+// Unknown /api/* paths answer with JSON, not Express's default HTML error
+// page — clients parse every /api response as JSON.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
 
 // ── Single-Port SPA Frontend Serving ──
 // When `npm run build` has produced dist/index.html, Express serves the compiled

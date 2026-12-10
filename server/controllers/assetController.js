@@ -1,7 +1,7 @@
 import * as assetService from '../services/assetService.js';
 
 export async function getAll(req, res) {
-  const assets = await assetService.getAll();
+  const assets = await assetService.getAll(req);
   res.json(assets);
 }
 

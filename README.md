@@ -4,7 +4,7 @@
 
 [![Built by mylad01](https://img.shields.io/badge/Author-mylad01-blue.svg?style=flat&logo=github)](https://github.com/mylad01)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg?style=flat&logo=react)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-6-646cff.svg?style=flat&logo=vite)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646cff.svg?style=flat&logo=vite)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-v4-06b6d4.svg?style=flat&logo=tailwindcss)](https://tailwindcss.com/)
 [![Express 5](https://img.shields.io/badge/Express-5-000000.svg?style=flat&logo=express)](https://expressjs.com/)
 [![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20Mode-003b57.svg?style=flat&logo=sqlite)](https://sqlite.org/)
@@ -43,7 +43,7 @@ Designed with an ultra-responsive liquid-glass aesthetic, bulletproof SQLite con
 │                        Studio IT Sync Architecture                     │
 ├────────────────────────────────────────────────────────────────────────┤
 │                                                                        │
-│   Frontend Client (React 19 + Vite 6 + Tailwind CSS 4)                │
+│   Frontend Client (React 19 + Vite 8 + Tailwind CSS 4)                │
 │   ┌────────────────────────────────────────────────────────────────┐   │
 │   │  Design Token Glass Engine (9 Themes: Dark, Matcha, Noir...)   │   │
 │   │  Unified WebSocket Client (Real-time Broadcasts & Feeds)       │   │
@@ -122,13 +122,13 @@ Choose from **9 hand-crafted theme presets** with persistent local and cloud pre
 
 | Area | Technologies |
 | :--- | :--- |
-| **Frontend Core** | React 19, React Router 7, Vite 6, Tailwind CSS 4 |
+| **Frontend Core** | React 19, React Router 7, Vite 8, Tailwind CSS 4 |
 | **Icons & Visuals** | Lucide React, Recharts, Framer Motion |
 | **Backend Core** | Node.js 22+, Express 5, CORS, Multer |
 | **Database & Cache** | SQLite (Better-SQLite3 / SQLite3), WAL Mode, Umzug Migrations |
 | **Security & Auth** | JWT (`jsonwebtoken`), `bcrypt`, `helmet`, `express-rate-limit` |
 | **Realtime & Logging** | WebSockets (`ws`), Pino HTTP logger with daily rotation (`pino-roll`) |
-| **Documents & Barcodes** | jsPDF, jsPDF-AutoTable, QRCode.react |
+| **Documents & Barcodes** | QRCode.react, browser print-to-PDF export |
 | **Quality & Auditing** | Oxlint, Puppeteer E2E test suites, k6 load testing scenarios |
 
 ---
