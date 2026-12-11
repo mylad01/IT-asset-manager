@@ -247,6 +247,9 @@ export default function ActivityLog() {
               <option value="status_change">Status Changed</option>
               <option value="audit_note">Audit Note</option>
               <option value="stock_adjust">Stock Adjusted</option>
+              <option value="login">Login</option>
+              <option value="comment">Comment</option>
+              <option value="dispatch">Dispatch</option>
             </select>
 
             <select

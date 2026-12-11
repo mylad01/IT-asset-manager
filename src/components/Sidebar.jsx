@@ -181,6 +181,10 @@ export default function Sidebar() {
             <NavLink to="/calendar" icon={CalendarDays} label="Notification Calendar" color="text-[color:var(--ui-pink-hi)]" highlight />
           )}
 
+          {(isAdmin || isStaff) && (
+            <NavLink to="/conversations" icon={MessageSquare} label="Conversations" color="text-[color:var(--ui-violet-hi)]" highlight badge={convUnreadCount} />
+          )}
+
           {(isStaff || isAdmin || isManager) && (
             <>
               <NavLink to="/my-assets" icon={MonitorPlay} label="My Assigned Gear" color="text-[color:var(--ui-cyan-hi)]" highlight />
@@ -189,7 +193,7 @@ export default function Sidebar() {
             </>
           )}
 
-          {(isAdmin || isReadOnly || isManager) && (
+          {user?.isRoot && (
             <NavLink to="/leave-approvals" icon={CalendarDays} label="Leave Approvals" color="text-[color:var(--ui-violet-hi)]" badgeNode={<NotificationLeaveIcon />} />
           )}
 
@@ -206,7 +210,6 @@ export default function Sidebar() {
           {isAdmin && (
             <>
               <NavLink to="/helpdesk" icon={Wrench} label="IT Helpdesk" color="text-[color:var(--ui-indigo-hi)]" highlight />
-              <NavLink to="/conversations" icon={MessageSquare} label="Conversations" color="text-[color:var(--ui-violet-hi)]" highlight badge={convUnreadCount} />
               <NavLink to="/assets" icon={Monitor} label="All Hardware" />
               <NavLink to="/user-assets" icon={UserCheck} label="Personnel Resources" color="text-[color:var(--ui-sky-hi)]" />
               <NavLink to="/storage" icon={ArchiveRestore} label="Storage Room" />

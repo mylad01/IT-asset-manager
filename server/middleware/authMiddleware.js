@@ -35,6 +35,15 @@ export const requireAdminOrReadOnly = (req, res, next) => {
   next();
 };
 
+// Read-Only is a read-everything role: it must never mutate business data.
+// Mount this on any write route that is not already behind requireAdmin.
+export const rejectReadOnly = (req, res, next) => {
+  if (req.user && req.user.isRoot !== true && req.user.role === 'Read-Only') {
+    return res.status(403).json({ error: 'Forbidden: Read-Only accounts cannot make changes.' });
+  }
+  next();
+};
+
 export const requireRoot = (req, res, next) => {
   if (!req.user || !req.user.isRoot) {
     return res.status(403).json({ error: 'Forbidden: Root privileges strictly required to perform this action.' });

@@ -143,7 +143,7 @@ export default function KanbanBoard({ tickets, onTicketDrop, onOpenModal }) {
                   </p>
                 </div>
               ) : (
-                tickets.filter(t => t.status === status).sort((a, b) => a.id - b.id).map((ticket, i) => {
+                tickets.filter(t => t.status === status).sort((a, b) => a.id - b.id).map((ticket) => {
                   const isDragging = draggedId === ticket.id;
 
                   return (
@@ -174,7 +174,7 @@ export default function KanbanBoard({ tickets, onTicketDrop, onOpenModal }) {
                       <div className="p-4">
                         {/* Ticket ID + Badges */}
                         <div className="flex justify-between items-start mb-2">
-                          <span className="text-xs font-bold tt-muted pl-4">{formatId(i + 1)}</span>
+                          <span className="text-xs font-bold tt-muted pl-4">{formatId(ticket.id)}</span>
                           <div className="flex items-center gap-2">
                             {ticket.unread_count > 0 ? (
                               <span className="glass-badge glass-badge-red text-[10px] px-1.5 py-0.5">

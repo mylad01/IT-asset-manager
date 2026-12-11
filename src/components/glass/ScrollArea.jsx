@@ -101,13 +101,26 @@ const ScrollArea = forwardRef(function ScrollArea({
     onScroll?.(event);
   };
 
+  // Overscroll containment is applied PER AXIS and only while that axis
+  // actually overflows. A blanket `overscroll-behavior: contain` on every
+  // scroll area made the wheel dead over any table/card whose viewport did
+  // not itself scroll (data tables sized by content): Chromium treats the
+  // boundary as final even when scrollTop cannot move, so the page behind it
+  // never received the wheel. Non-scrolling axes now stay 'auto', so the
+  // wheel bubbles to <main> and middle-of-screen scrolling works.
+  const scrollStyle = {
+    ...style,
+    overscrollBehaviorY: (edges.top || edges.bottom) ? 'contain' : 'auto',
+    overscrollBehaviorX: (edges.left || edges.right) ? 'contain' : 'auto',
+  };
+
   return (
     <div className={`relative min-h-0 ${className}`}>
       <div
         ref={setRefs}
         onScroll={handleScroll}
         tabIndex={focusable && scrollable ? 0 : undefined}
-        style={style}
+        style={scrollStyle}
         className={`h-full overflow-y-auto glass-scrollarea ${contentClassName}`}
         {...props}
       >

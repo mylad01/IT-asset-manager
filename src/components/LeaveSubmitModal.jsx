@@ -32,6 +32,8 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState(null);
+  const [descriptionTouched, setDescriptionTouched] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const [lastSent, setLastSent] = useState(null); // disable button briefly after submit
 
@@ -65,6 +67,8 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
       setSelectedUserId('');
       setError('');
       setFieldError(null);
+      setDescriptionTouched(false);
+      setSubmitAttempted(false);
       setSubmitting(false);
       setLastSent(null);
       return;
@@ -76,6 +80,8 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
     setFiles([]);
     setError('');
     setFieldError(null);
+    setDescriptionTouched(false);
+    setSubmitAttempted(false);
     setSubmitting(false);
     setLastSent(null);
   }, [isOpen, mode]);
@@ -102,6 +108,8 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
   // dropzone as "optional" and don't block submit on it.
 
   const handleSubmit = async () => {
+    setDescriptionTouched(true);
+    setSubmitAttempted(true);
     const de = dateError();
     const des = descriptionError;
     if (de) { setFieldError({ field: 'dates', message: de }); return; }
@@ -205,6 +213,7 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
               value={dates}
               onChange={setDates}
               label={isOnBehalf ? 'Leave Period (on behalf)' : 'Leave Period'}
+              showErrors={submitAttempted}
             />
 
             {/* Description */}
@@ -220,18 +229,19 @@ export default function LeaveSubmitModal({ isOpen, onClose, onSubmitted, mode = 
                 }}
                 placeholder="Describe the reason for your leave…"
                 rows={4}
-                className={`glass-input resize-none ${descriptionError ? 'focus:ring-2 focus:ring-[color:var(--status-danger)]/50' : ''}`}
+                onBlur={() => setDescriptionTouched(true)}
+                className={`glass-input resize-none ${descriptionTouched && descriptionError ? 'focus:ring-2 focus:ring-[color:var(--status-danger)]/50' : ''}`}
               />
               <div className="flex justify-between mt-1">
                 <p className="text-[10px] tt-muted">
                   {DESCRIPTION_MIN}–{DESCRIPTION_MAX} characters
                 </p>
-                <p className={`text-[10px] font-medium ${descriptionError ? 'text-[color:var(--status-danger)]' : 'tt-muted'}`}>
+                <p className={`text-[10px] font-medium ${descriptionTouched && descriptionError ? 'text-[color:var(--status-danger)]' : 'tt-muted'}`}>
                   {description.trim().length}/{
                     DESCRIPTION_MAX}
                 </p>
               </div>
-              {descriptionError && (
+              {descriptionTouched && descriptionError && (
                 <p className="text-[10px] text-[color:var(--status-danger)] mt-1 font-medium">{descriptionError}</p>
               )}
             </div>

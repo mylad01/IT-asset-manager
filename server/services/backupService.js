@@ -26,6 +26,11 @@ export async function runBackup(userId) {
 
   const fullPath = path.join(backupPath, filename);
   const stagingDbPath = path.join(path.dirname(fullPath), `.staging-${timestamp}.sqlite`);
+  // Conversation archive DB (v2 hard-move) is a SECOND SQLite file next to
+  // the main DB. A "complete project" backup that omits it would drop archived
+  // conversations, their messages and recycle-bin tombstones on restore.
+  const stagingArchivePath = path.join(path.dirname(fullPath), `.staging-archive-${timestamp}.sqlite`);
+  let archiveBackedUp = false;
 
   try {
     // Ensure backup directory exists (inside try so unreachable UNC fails cleanly)
@@ -35,18 +40,20 @@ export async function runBackup(userId) {
     await emit('backup:started', { filename, userId });
     pushBackupProgress(userId, { stage: 'db-backup', progress: 5 });
 
-    // Step 2: Online backup of SQLite database
+    // Step 2: Online backup of SQLite database(s)
     await backupDatabase(stagingDbPath);
+    archiveBackedUp = await backupArchiveDatabase(stagingArchivePath);
     pushBackupProgress(userId, { stage: 'db-backup', progress: 30 });
 
-    // Step 3: Create ZIP with DB + uploads + config
-    await createBackupZip(fullPath, stagingDbPath, (progress) => {
+    // Step 3: Create ZIP with DB + archive DB + uploads + config
+    await createBackupZip(fullPath, stagingDbPath, archiveBackedUp ? stagingArchivePath : null, (progress) => {
       pushBackupProgress(userId, { stage: 'zip', progress: 30 + Math.floor(progress * 0.6) });
     });
     pushBackupProgress(userId, { stage: 'zip', progress: 90 });
 
-    // Step 4: Clean up staging file
+    // Step 4: Clean up staging files
     await fs.unlink(stagingDbPath).catch(() => {});
+    await fs.unlink(stagingArchivePath).catch(() => {});
     pushBackupProgress(userId, { stage: 'complete', progress: 100 });
 
     // Step 5: Get file size and log success
@@ -60,8 +67,9 @@ export async function runBackup(userId) {
     logger.info({ filename, sizeBytes: stats.size, duration, userId }, 'Backup completed successfully');
     return { success: true, filename, sizeBytes: stats.size, path: fullPath };
   } catch (err) {
-    // Clean up staging file on error
+    // Clean up staging files on error
     await fs.unlink(stagingDbPath).catch(() => {});
+    await fs.unlink(stagingArchivePath).catch(() => {});
 
     // Remove partial zip if exists
     await fs.unlink(fullPath).catch(() => {});
@@ -93,12 +101,34 @@ async function backupDatabase(stagingPath) {
   }
 }
 
-async function createBackupZip(zipPath, stagingDbPath, onProgress) {
+// Online (WAL-safe) snapshot of the archive DB. Returns false when no archive
+// file exists yet — an empty archive is not an error.
+async function backupArchiveDatabase(stagingPath) {
+  const { archiveDbPath } = await import('../db/archiveDb.js');
+  const archivePath = archiveDbPath();
+  const exists = await fs.stat(archivePath).then(() => true).catch(() => false);
+  if (!exists) return false;
+
+  const sourceDb = new Database(archivePath, { readonly: true });
+  try {
+    await sourceDb.backup(stagingPath);
+  } finally {
+    sourceDb.close();
+  }
+  return true;
+}
+
+async function createBackupZip(zipPath, stagingDbPath, stagingArchivePath, onProgress) {
   const zip = new AdmZip();
   
   // Add database
   const dbBuffer = await fs.readFile(stagingDbPath);
   zip.addFile('database.sqlite', dbBuffer);
+  // Add the conversation archive database (same file name the server
+  // derives next to DB_PATH on restore).
+  if (stagingArchivePath) {
+    zip.addFile('conversations-archive.sqlite', await fs.readFile(stagingArchivePath));
+  }
   onProgress?.(0.2);
 
   // Add uploads directory

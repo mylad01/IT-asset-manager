@@ -90,15 +90,16 @@ export default function MyLeave() {
           <p className="tt-label mt-1 text-sm">Your leave requests and approvals history.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => { setSubmitMode('on-behalf'); setSubmitOpen(true); }}
-            disabled={!isAdmin}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border border-white/10 bg-white/[0.03] hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <UserPlus size={14} />
-            On Behalf
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => { setSubmitMode('on-behalf'); setSubmitOpen(true); }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border border-white/10 bg-white/[0.03] hover:bg-white/10"
+            >
+              <UserPlus size={14} />
+              On Behalf
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubmitOpen(true)}

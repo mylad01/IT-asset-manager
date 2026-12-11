@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Paperclip, Lock, X, Image as ImageIcon, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../context/AuthContext';
 import formatBytes from '../../utils/formatBytes';
 
 // Client-side caps mirroring server config (server re-validates).
@@ -17,6 +18,9 @@ function kindOf(file) {
 
 
 export default function ChatInput({ onSend, onTyping, archived, participants = [], uploadProgress = null }) {
+  const { user } = useAuth();
+  // Internal notes are an admin-only tool: IT Admin and root only.
+  const canSendInternal = user?.role === 'IT Admin' || !!user?.isRoot;
   const [content, setContent] = useState('');
   const [isInternal, setIsInternal] = useState(false);
   const [attachments, setAttachments] = useState([]);
@@ -328,16 +332,19 @@ export default function ChatInput({ onSend, onTyping, archived, participants = [
               <Paperclip size={16} />
             </motion.button>
 
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setIsInternal(!isInternal)}
-              className={`p-2.5 rounded-xl transition-colors ${isInternal ? 'bg-[color:var(--status-warning-strong)]/20 text-[color:var(--status-warning)]' : 'hover:bg-white/10 tt-muted hover:tt'}`}
-              title="Internal note"
-            >
-              <Lock size={16} />
-            </motion.button>
+            {canSendInternal && (
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setIsInternal(!isInternal)}
+                className={`p-2.5 rounded-xl transition-colors ${isInternal ? 'bg-[color:var(--status-warning-strong)]/20 text-[color:var(--status-warning)]' : 'hover:bg-white/10 tt-muted hover:tt'}`}
+                title="Internal note"
+                aria-label="Internal note"
+              >
+                <Lock size={16} />
+              </motion.button>
+            )}
 
             <motion.button
               type="submit"

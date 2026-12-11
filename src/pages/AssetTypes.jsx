@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Tags, Trash2, Search, AlertCircle, CheckCircle2 } from 'lucide-react';
 import api from '../utils/apiClient';
+import { useAuth } from '../context/AuthContext';
 import { formatId } from '../utils/formatId';
 import GlassConfirmModal from '../components/glass/GlassConfirmModal';
 import ScrollArea from '../components/glass/ScrollArea';
 
 export default function AssetTypes() {
+  const { user } = useAuth();
+  const isReadOnly = user?.role === 'Read-Only';
   const [types, setTypes] = useState([]);
   const [newType, setNewType] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -52,6 +55,7 @@ export default function AssetTypes() {
       {error && <div className="glass-badge glass-badge-red p-3 rounded-xl text-sm font-bold flex items-center gap-2"><AlertCircle size={14} /> {error}</div>}
       {success && <div className="glass-card border-l-4 border-[color:var(--status-success-strong)]/50 p-4 flex items-center gap-2"><CheckCircle2 size={18} className="text-[color:var(--status-success-hi)]"/> <span className="text-[color:var(--status-success-hi)] text-sm font-medium">{success}</span></div>}
 
+      {!isReadOnly && (
       <div className="glass-card p-6">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2 tt">
           <Tags size={20} className="text-[color:var(--status-info)]"/> Add New Category
@@ -63,6 +67,7 @@ export default function AssetTypes() {
           </button>
         </form>
       </div>
+      )}
 
       <div className="glass-card overflow-hidden">
         <div className="p-4 border-b border-white/10">
@@ -85,14 +90,16 @@ export default function AssetTypes() {
               {filteredTypes.length === 0 ? (
                 <tr><td colSpan="3" className="p-8 text-center tt-muted italic">No records available.</td></tr>
               ) : (
-                filteredTypes.map((type, i) => (
+                filteredTypes.map((type) => (
                   <tr key={type.id}>
-                    <td className="p-4 text-sm font-medium tt-label">{formatId(i + 1)}</td>
+                    <td className="p-4 text-sm font-medium tt-label">{formatId(type.id)}</td>
                     <td className="p-4 text-sm font-bold tt">{type.name}</td>
                     <td className="p-4 text-center">
-                      <button onClick={() => handleDeleteType(type.id)} className="tt-muted hover:text-[color:var(--status-danger)] transition-colors p-1" title="Delete Category">
-                        <Trash2 size={16} />
-                      </button>
+                      {!isReadOnly && (
+                        <button onClick={() => handleDeleteType(type.id)} className="tt-muted hover:text-[color:var(--status-danger)] transition-colors p-1" title="Delete Category">
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

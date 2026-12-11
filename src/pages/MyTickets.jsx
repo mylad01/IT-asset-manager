@@ -47,7 +47,7 @@ export default function MyTickets() {
   const statusColors = { 'Submitted to Manager': 'glass-badge-blue', 'Submitted to Helpdesk Administrator': 'glass-badge-purple', 'In Progress': 'glass-badge-orange', 'Waiting on User': 'glass-badge-amber', 'Resolved': 'glass-badge-green' };
 
   const columns = [
-    { header: 'Ticket ID', accessor: 'id', render: (row, i) => <span className="font-bold tt-label">{formatId(i + 1)}</span> },
+    { header: 'Ticket ID', accessor: 'id', render: (row) => <span className="font-bold tt-label">{formatId(row.id)}</span> },
     { header: 'Status', accessor: 'status', render: (row) => <span className={`glass-badge ${statusColors[row.status] || 'glass-badge-gray'}`}>{row.status}</span> },
     { header: 'Priority', accessor: 'priority', render: (row) => <span className={`flex items-center gap-1 font-bold text-xs ${row.priority === 'Critical' ? 'text-[color:var(--status-danger)]' : 'tt-sec'}`}>{row.priority === 'Critical' && <AlertCircle size={12} />} {row.priority}</span> },
     { header: 'Summary', accessor: 'title', render: (row) => (<div className="flex items-center gap-2"><span className="font-bold tt">{row.title}</span>{row.unread_count > 0 ? (<span className="glass-badge glass-badge-red text-[10px] px-1.5 py-0.5"><MessageSquare size={10} /> {row.unread_count}</span>) : null}</div>) },

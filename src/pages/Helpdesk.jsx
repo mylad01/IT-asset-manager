@@ -56,7 +56,7 @@ export default function Helpdesk() {
   const statusColors = { 'Submitted to Manager': 'glass-badge-blue', 'Submitted to Helpdesk Administrator': 'glass-badge-purple', 'In Progress': 'glass-badge-orange', 'Waiting on User': 'glass-badge-amber', 'Resolved': 'glass-badge-green' };
 
   const columns = [
-    { header: 'ID', accessor: 'id', render: (row, i) => <span className="font-bold tt-label">{formatId(i + 1)}</span> },
+    { header: 'ID', accessor: 'id', render: (row) => <span className="font-bold tt-label">{formatId(row.id)}</span> },
     { header: 'Status', accessor: 'status', render: (row) => <span className={`glass-badge ${statusColors[row.status] || 'glass-badge-gray'}`}>{row.status}</span> },
     { header: 'Priority', accessor: 'priority', render: (row) => <span className={`flex items-center gap-1 font-bold text-xs ${row.priority === 'Critical' ? 'text-[color:var(--status-danger)]' : 'tt-sec'}`}>{row.priority === 'Critical' && <AlertCircle size={12} />} {row.priority}</span> },
     { header: 'Submitted By', accessor: 'user_name', render: (row) => <span className="font-bold tt">{row.user_name}</span> },

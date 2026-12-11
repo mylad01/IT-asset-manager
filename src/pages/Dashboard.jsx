@@ -95,7 +95,7 @@ export default function Dashboard() {
     { icon: Monitor, label: 'Total Assets', value: stats?.kpis?.totalAssets || 0, color: 'from-[color:var(--status-info-strong)]/30 to-[color:var(--status-info-deep)]/20', iconColor: 'text-[color:var(--status-info-hi)]' },
     { icon: Activity, label: 'Active Deployed', value: stats?.kpis?.deployed || 0, color: 'from-[color:var(--status-success-strong)]/30 to-[color:var(--status-success-deep)]/20', iconColor: 'text-[color:var(--status-success-hi)]' },
     { icon: ArchiveRestore, label: 'In Storage', value: stats?.kpis?.storage || 0, color: 'from-[color:var(--status-warning-strong)]/30 to-[color:var(--status-warning-deep)]/20', iconColor: 'text-[color:var(--status-warning-hi)]' },
-    { icon: Users, label: 'Total Staff', value: stats?.kpis?.users || 0, color: 'from-[color:var(--ui-purple-strong)]/30 to-[color:var(--ui-purple-deep)]/20', iconColor: 'text-[color:var(--ui-purple-hi)]' },
+    { icon: Users, label: 'Total Users', value: stats?.kpis?.users || 0, color: 'from-[color:var(--ui-purple-strong)]/30 to-[color:var(--ui-purple-deep)]/20', iconColor: 'text-[color:var(--ui-purple-hi)]' },
   ];
 
   return (

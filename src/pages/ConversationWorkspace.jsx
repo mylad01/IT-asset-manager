@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 
 export default function ConversationWorkspace() {
   const { user } = useAuth();
+  const canCreate = user?.role === 'IT Admin' || !!user?.isRoot;
   const [searchParams, setSearchParams] = useSearchParams();
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -145,6 +146,7 @@ export default function ConversationWorkspace() {
       filters={filters}
       onFilterChange={setFilters}
       onNew={() => setShowCreate(true)}
+      canCreate={canCreate}
       isRoot={!!user?.isRoot}
       onOpenArchive={() => { setShowOversight(false); setShowArchive(true); }}
       onOpenOversight={() => { setShowArchive(false); setShowOversight(true); }}
@@ -234,10 +236,12 @@ export default function ConversationWorkspace() {
                   <p className="text-sm tt-muted mb-5">Pick a conversation from the list, or start a new one.</p>
                 </>
               )}
-              <GlassButton onClick={() => setShowCreate(true)} className="mb-6">
-                <Plus size={15} className="mr-2" />
-                New conversation
-              </GlassButton>
+              {canCreate && (
+                <GlassButton onClick={() => setShowCreate(true)} className="mb-6">
+                  <Plus size={15} className="mr-2" />
+                  New conversation
+                </GlassButton>
+              )}
               <div className="flex items-center justify-center gap-4 text-[11px] tt-muted">
                 <span className="inline-flex items-center gap-1"><MessageSquare size={12} /> Chat in real time</span>
                 <span className="inline-flex items-center gap-1"><Paperclip size={12} /> Share photos &amp; files</span>

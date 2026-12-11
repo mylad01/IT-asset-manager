@@ -154,12 +154,14 @@ export default function Kits() {
 
         {/* Kit Cards */}
         <div className={`${isAdmin ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-4`}>
-          <div className="glass-card p-4 flex items-center gap-4">
-            <span className="text-sm font-medium tt-sec">Target User:</span>
-            <select value={deployUserId} onChange={(e) => setDeployUserId(e.target.value)} className="glass-select flex-grow max-w-xs">
-              {users.map(u => (<option key={u.id} value={u.id}>{u.name} ({u.department})</option>))}
-            </select>
-          </div>
+          {isAdmin && (
+            <div className="glass-card p-4 flex items-center gap-4">
+              <span className="text-sm font-medium tt-sec">Target User:</span>
+              <select value={deployUserId} onChange={(e) => setDeployUserId(e.target.value)} className="glass-select flex-grow max-w-xs">
+                {users.map(u => (<option key={u.id} value={u.id}>{u.department ? `${u.name} (${u.department})` : u.name}</option>))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {kits.length === 0 ? (
               <div className="col-span-full p-8 text-center tt-muted italic glass-subtle">No kits defined yet.</div>

@@ -287,7 +287,7 @@ export default function Settings() {
           <p className="tt-sec">Configure backup, notifications, and preferences</p>
         </div>
         <GlassBadge variant={user.isRoot ? 'default' : 'warning'}>
-          {user.isRoot ? 'Root Admin' : 'Admin'}
+          {user.isRoot ? 'Root Admin' : user.role}
         </GlassBadge>
       </motion.div>
 

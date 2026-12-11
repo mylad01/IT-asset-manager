@@ -48,6 +48,8 @@ const intEnv = (raw, fallback) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+const isProduction = (process.env.NODE_ENV || 'development') === 'production';
+
 const rawOrigins = process.env.CORS_ORIGIN || process.env.CORS_ORIGINS || 'http://localhost:5174';
 const corsOriginsArray = rawOrigins.split(',').map(s => s.trim());
 
@@ -71,10 +73,12 @@ const env = {
   DB_INTEGRITY_CHECK_ON_STARTUP: process.env.DB_INTEGRITY_CHECK_ON_STARTUP !== 'false',
   // Auth rate limiter: max login attempts per window (default 5, set higher for dev/testing)
   AUTH_RATE_LIMIT_MAX: parseInt(process.env.AUTH_RATE_LIMIT_MAX, 10) || 5,
-  // Global rate limiter: max requests per window (default 300, higher for dev/testing)
-  GLOBAL_RATE_LIMIT_MAX: parseInt(process.env.GLOBAL_RATE_LIMIT_MAX, 10) || 300,
-  // Read rate limiter: max read requests per minute (default 60, higher for dev/testing)
-  READ_RATE_LIMIT_MAX: parseInt(process.env.READ_RATE_LIMIT_MAX, 10) || 60,
+  // Global rate limiter: max requests per window (default 600 in production,
+  // 2000 elsewhere) so interactive browsing never hits a 429.
+  GLOBAL_RATE_LIMIT_MAX: parseInt(process.env.GLOBAL_RATE_LIMIT_MAX, 10) || (isProduction ? 600 : 2000),
+  // Read rate limiter: max read requests per minute (default 120 in production,
+  // 600 elsewhere) so fast clicking (demo recordings) is never throttled.
+  READ_RATE_LIMIT_MAX: parseInt(process.env.READ_RATE_LIMIT_MAX, 10) || (isProduction ? 120 : 600),
   // Rate limiter overrides for dev/QA (env-only; production should keep sane defaults).
   // Raised from 60 so the full API sweep's write-heavy phases (e.g. PHASE 12)
   // do not 429 on the write limiter; the sweep restarts the API between phases

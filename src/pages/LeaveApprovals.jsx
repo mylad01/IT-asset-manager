@@ -24,6 +24,7 @@ export default function LeaveApprovals() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'IT Admin' || user?.isRoot;
   const isManager = user?.role === 'Department Manager';
+  const isReadOnly = user?.role === 'Read-Only';
   const canApprove = isAdmin || isManager;
   const location = useLocation();
 
@@ -194,7 +195,11 @@ export default function LeaveApprovals() {
             )}
           </div>
           <p className="tt-label mt-1 text-sm">
-            {isAdmin ? 'Review and decide leave requests across all departments.' : 'Review and decide leave requests for your department.'}
+            {isReadOnly
+              ? 'Read-only view of leave requests and availability coverage.'
+              : isAdmin
+                ? 'Review and decide leave requests across all departments.'
+                : 'Review and decide leave requests for your department.'}
           </p>
         </div>
       </div>

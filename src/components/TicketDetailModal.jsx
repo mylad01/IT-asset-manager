@@ -20,6 +20,8 @@ export default function TicketDetailModal({ isOpen, ticket, onClose, readOnlySta
   const [startingConvo, setStartingConvo] = useState(false);
   const { user } = useAuth();
   const isRootAdmin = user?.isRoot || user?.email === 'admin@studio.com';
+  // Private notes are available to every IT Admin (and root), not root only.
+  const isITAdmin = user?.role === 'IT Admin' || isRootAdmin;
 
   useEffect(() => {
     if (!isOpen || !ticket?.id) return;
@@ -166,7 +168,7 @@ export default function TicketDetailModal({ isOpen, ticket, onClose, readOnlySta
                   <Send size={16} />
                 </button>
               </div>
-              {isRootAdmin && (
+              {isITAdmin && (
                 <label className="flex items-center gap-2 cursor-pointer mt-2">
                   <input type="checkbox" checked={isInternalNote} onChange={e => setIsInternalNote(e.target.checked)} className="rounded" />
                   <span className="text-[10px] font-bold tt-muted flex items-center gap-1"><Lock size={10}/> Private Note</span>

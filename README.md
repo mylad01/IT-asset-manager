@@ -76,7 +76,7 @@ Designed with an ultra-responsive liquid-glass aesthetic, bulletproof SQLite con
 - **Live WebSocket Push Engine**: Bidirectional WebSocket synchronization pushes immediate toast alerts and updates whenever hardware is checked out, tickets change state, or new messages arrive.
 - **Enterprise Multi-Role RBAC**:
   - **Root Admin**: Full system authority, user provisioning, security overrides, and system settings.
-  - **IT Admin**: Hardware asset lifecycle, storage inventory, helpdesk dispatcher, and leave approvals.
+  - **IT Admin**: Hardware asset lifecycle, storage inventory, helpdesk dispatcher, private admin notes, and conversations.
   - **Staff**: Self-service asset requests, personal inventory overview, helpdesk ticketing, leave submissions, and direct messaging.
   - **Read-Only**: Auditor access to reports, asset types, consumables, and activity logs without mutation privileges.
 
@@ -101,8 +101,8 @@ Designed with an ultra-responsive liquid-glass aesthetic, bulletproof SQLite con
 
 ### 4. Personnel Leave Management & Approvals
 - Staff submission portal for Vacation, Medical, and Personal Leave with instant balance calculation.
-- Administrative approval workflow with conflict calendar visualization.
-- Notification bell and badge alerts for pending manager reviews.
+- **Root-admin-only** approval inbox with conflict calendar visualization (`/leave-approvals`).
+- Notification bell and badge alerts for pending reviews (Root Admin only).
 
 ### 5. Multi-Theme Glassmorphism Engine
 Choose from **9 hand-crafted theme presets** with persistent local and cloud preferences:
@@ -168,10 +168,9 @@ Run the automated migration runner and seed baseline accounts and inventory:
 # Run schema migrations
 npm run db:migrate
 
-# Seed baseline demo data (Users, Assets, Helpdesk Tickets)
-npm run seed:users
-npm run seed:tickets
-npm run seed:bulk
+# Seed the complete demo dataset (users, assets, tickets, notifications,
+# conversations with internal notes, asset kits and consumables)
+npm run seed:all
 ```
 > *Or run a clean reset with a single command:* `npm run reset:db`
 
@@ -216,6 +215,53 @@ docker compose ps
 
 ---
 
+## ⚡ Quick Interview / First-Time Setup
+
+Copy-paste these blocks on Windows (PowerShell or CMD). Run them from the folder where you want the project. The repository contains the app in a nested `IT-asset-manager` folder, so the `cd` step is required.
+
+### Option A — Local Node Setup (recommended for interviews)
+
+```powershell
+git clone https://github.com/mylad01/IT-asset-manager.git
+cd IT-asset-manager\IT-asset-manager
+npm install
+npm rebuild sqlite3 better-sqlite3 bcrypt --ignore-scripts=false
+npm run build
+npm run seed:all
+npm start
+```
+
+Then open **http://localhost:3000** and log in with a demo account (table below).
+
+> If port `3000` is already in use, stop the other process first. `npm run seed:all` refuses to run while the app is serving — run it before `npm start`.
+> To rebuild a clean demo later: `npm run kill`, `npm run reset:db`, `npm run seed:all`, `npm start`.
+
+### Option B — Docker Setup
+
+```powershell
+docker build -t it-asset-manager-app:latest .
+docker run -d --name it-asset-manager-app -p 3000:3000 -e JWT_SECRET=studio_demo_secret_change_me -e DB_PATH=/data/database.sqlite -e UPLOADS_DIR=/data/uploads -e LOG_DIR=/data/logs -e BACKUP_PATH=/data/backups -v studio_it_data:/data it-asset-manager-app:latest
+docker exec -e NODE_ENV=development -e RESET_DB_ALLOW_LIVE=1 it-asset-manager-app node scripts/seedAll.js
+```
+
+Then open **http://localhost:3000**. The named volume `studio_it_data` keeps the database, uploads and backups between container restarts.
+
+> The runtime image has no `npm`, so seeding runs `node scripts/seedAll.js` directly. The `RESET_DB_ALLOW_LIVE=1` flag lets the demo seed write while the container is live — use it only for demo/interview data, never against production data.
+> To reset the demo: `docker rm -f it-asset-manager-app`, `docker volume rm studio_it_data`, then repeat the `docker run` and `docker exec` lines.
+
+### Demo Login Credentials
+
+| Role | Username | Email | Password |
+| :--- | :--- | :--- | :--- |
+| **Root Admin** | `admin` | `admin@studio.com` | `admin` |
+| **IT Admin** | `admin1` | `admin1@studio.com` | `12345678` |
+| **IT Admin** | `admin2` | `admin2@studio.com` | `12345678` |
+| **Staff** | `staff1` | `staff1@studio.com` | `12345678` |
+| **Staff** | `staff2` | `staff2@studio.com` | `12345678` |
+| **Read-Only** | `readonly` | `readonly1@studio.com` | `readonly1234` |
+
+---
+
 ## 🔑 Seeded Test Credentials
 
 The database seeder provisions pre-configured accounts spanning every privilege tier:
@@ -248,8 +294,14 @@ npm run test:ui
 # Verify table first-load latency & query consistency
 npm run test:tables
 
-# Run automated database backup & disaster recovery drill
+# Run automated database backup & disaster recovery drills
+# (conversation archive + full project backup → wipe → restore → boot)
 npm run test:restore
+
+# Seed scripts (each is idempotent and refuses to run while the app is live)
+npm run seed:conversations
+npm run seed:kits
+npm run seed:consumables
 
 # Run k6 load test scenarios
 npm run load:read

@@ -111,6 +111,16 @@ async function generateBulkAssets() {
 
     console.log(`Successfully generated ${successCount} test assets!`);
     console.log(`Environment ready. Use the accounts to test the Helpdesk dispatcher rules!`);
+
+    // Close the shared connection AND exit explicitly. Without this the
+    // process could idle on open handles, which hangs `npm run seed:all`
+    // (it runs this script as a child and waits for it to finish).
+    await connectionManager.close();
+    process.exit(0);
 }
 
-generateBulkAssets().catch(console.error);
+generateBulkAssets().catch(async (err) => {
+    console.error('❌ Bulk asset generation failed:', err);
+    try { await connectionManager.close(); } catch { /* already closed */ }
+    process.exit(1);
+});

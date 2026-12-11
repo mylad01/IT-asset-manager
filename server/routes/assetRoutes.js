@@ -12,6 +12,8 @@ const router = express.Router();
 
 router.get('/', verifyToken, assetController.getAll);
 router.get('/unassigned', verifyToken, assetController.getUnassigned);
+// Scan Station: resolve a tag and deploy it to a user (admin-only write).
+router.post('/scan', verifyToken, requireAdmin, writeLimiter, assetController.scan);
 // Enriched preview — MUST come before /:id to avoid catch-all interception
 router.get('/:id/preview', verifyToken, getPreview);
 router.get('/:id', verifyToken, assetController.getById);

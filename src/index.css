@@ -1264,12 +1264,12 @@ body::before {
 /* ===== Glass ScrollArea (src/components/glass/ScrollArea.jsx) =====
    The shared scroll container's LOOK comes from the global scrollbar layer
    above; per-container it adds only what must be per-container: a reserved
-   gutter so content appearing/disappearing never shifts layout, and
-   overscroll containment so a modal body can't chain-scroll the page behind
-   it. */
+   gutter so content appearing/disappearing never shifts layout. Overscroll
+   containment is set by ScrollArea.jsx PER AXIS, only while that axis
+   overflows — a blanket `contain` here swallowed wheel events over
+   non-scrolling data tables and stopped the page from scrolling. */
 .glass-scrollarea {
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
 }
 
 /* Edge shadows — frosted strips pinned to the ScrollArea wrapper (they must

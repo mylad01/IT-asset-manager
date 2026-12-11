@@ -152,16 +152,20 @@ function AnimatedRoutes() {
                   {(isAdmin || isReadOnly || isStaff) && (
                     <Route path="/calendar" element={<CalendarPage />} />
                   )}
-                  {/* Leave requests (spec 2026-10-13 §7): /leave = Staff + Manager (view-only) + Admin (+ on-behalf); Read-Only is route-HIDDEN (spec §7 table ❌). /leave-approvals = Manager + Admin + Read-Only (buttons stripped). */}
+                  {/* Leave requests (spec 2026-10-13 §7, updated): /leave = Staff + Manager (view-only) + Admin (+ on-behalf); Read-Only is route-HIDDEN. /leave-approvals = ROOT ONLY — the approvals inbox is a root-admin duty. */}
                   {(isStaff || isManager || isAdmin) && (
                     <Route path="/leave" element={<MyLeave />} />
                   )}
-                  {(isAdmin || isReadOnly || isManager) && (
+                  {/* Staff participate in conversations they belong to; internal
+                      notes stay hidden server-side. Creating is still admin-only. */}
+                  {(isAdmin || isStaff) && (
+                    <Route path="/conversations" element={<ConversationWorkspace />} />
+                  )}
+                  {user.isRoot && (
                     <Route path="/leave-approvals" element={<LeaveApprovals />} />
                   )}
                   {isAdmin && (<>
                     <Route path="/helpdesk" element={<Helpdesk />} />
-                    <Route path="/conversations" element={<ConversationWorkspace />} />
                     <Route path="/assets" element={<AssetList />} />
                     <Route path="/user-assets" element={<UserAssets />} />
                     <Route path="/storage" element={<Storage />} />

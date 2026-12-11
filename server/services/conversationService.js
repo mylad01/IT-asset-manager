@@ -23,12 +23,13 @@ import {
 import * as archiveDb from '../db/archiveDb.js';
 import * as oversightModel from '../models/conversationOversightModel.js';
 
-export async function getConversations(userId, filters) {
+export async function getConversations(userId, filters, user = null) {
   // v2 hard-move: archived conversations physically leave the active DB, so
   // the legacy `archived` filter is gone. Tolerate it silently for callers
   // that still send `archived=true` (old clients / stale tests).
   const { archived: _ignored, ...rest } = filters || {};
-  return conversationModel.getAll(userId, rest);
+  const isAdmin = !!user && (user.role === 'IT Admin' || !!user.isRoot);
+  return conversationModel.getAll(userId, { ...rest, isAdmin });
 }
 
 export async function getConversationById(id) {
@@ -95,9 +96,17 @@ export async function createTicketConversation(ticketId, req) {
   }, req);
 }
 
-export async function sendMessage(conversationId, userId, { content, isInternal }, { files = [] } = {}) {
+export async function sendMessage(conversationId, userId, { content, isInternal }, { files = [], req } = {}) {
   const db = await getDb();
   let messageId;
+
+  // Internal notes are an admin-only tool: reject before anything is written.
+  const senderIsAdmin = req?.user ? (req.user.role === 'IT Admin' || !!req.user.isRoot) : false;
+  if (isInternal && !senderIsAdmin) {
+    throw new AppError('Only IT Admins can send internal notes.', 403);
+  }
+  // Same rule for the internal-note flag itself — non-admins must not see it.
+  const internal = !!isInternal && senderIsAdmin;
 
   // Reject messages that are empty overall — the schema keeps a length cap
   // on content but cannot see uploaded files (multipart is parsed by multer
@@ -107,7 +116,7 @@ export async function sendMessage(conversationId, userId, { content, isInternal 
   }
 
   await withTransaction(db, async () => {
-    messageId = await messageModel.create(conversationId, { userId, content, isInternal });
+    messageId = await messageModel.create(conversationId, { userId, content, isInternal: internal });
     // Persist attachment rows for the files multer already wrote to disk.
     // Paths are normalized to the canonical uploads-relative form so they
     // survive archive/restore file moves (hard-move v2 invariant).
@@ -144,19 +153,27 @@ export async function sendMessage(conversationId, userId, { content, isInternal 
     .map(p => ({ id: p.user_id, name: p.name }));
   const mentionedUserIds = resolveMentions(content, roster);
 
-  // Broadcast to WebSocket participants (exclude sender — they get the message via HTTP response)
+  // Broadcast to WebSocket participants (exclude sender — they get the message via HTTP response).
+  // Internal notes go to admin sockets only (ws.role / ws.isRoot are set at auth).
   const senderSockets = await db.get('SELECT name FROM users WHERE id = ?', [userId]);
   broadcastToConversation(conversationId, {
     type: 'conversation:message',
     conversationId,
     // mentions = resolved user ids, so clients can highlight @names
     message: { ...message, mentions: mentionedUserIds },
-  });
+  }, null, internal ? ((ws) => ws.role === 'IT Admin' || ws.isRoot === true) : null);
 
   // Emit notification to other participants. A direct @mention replaces the
   // generic new-message notification for that user (one notification per
   // user per message) with a higher-priority "X mentioned you" variant.
-  const otherParticipantIds = participantIds.filter(id => id !== userId);
+  let otherParticipantIds = participantIds.filter(id => id !== userId);
+  // Internal notes never notify or leak to non-admin participants.
+  if (internal && otherParticipantIds.length > 0) {
+    const ph = otherParticipantIds.map(() => '?').join(',');
+    const rows = await db.all(`SELECT id, role, is_root FROM users WHERE id IN (${ph})`, otherParticipantIds);
+    const adminIds = new Set(rows.filter(u => u.role === 'IT Admin' || u.is_root === 1).map(u => u.id));
+    otherParticipantIds = otherParticipantIds.filter(id => adminIds.has(id));
+  }
   if (otherParticipantIds.length > 0) {
     const conversation = await conversationModel.getById(conversationId);
     const senderName = senderSockets?.name || 'Someone';
@@ -199,7 +216,7 @@ export async function editMessage(messageId, userId, content, _req) {
     type: 'conversation:message-edited',
     conversationId: updated.conversation_id,
     message: updated,
-  });
+  }, null, updated.is_internal ? ((ws) => ws.role === 'IT Admin' || ws.isRoot === true) : null);
   return updated;
 }
 
@@ -572,10 +589,12 @@ export async function getParticipants(conversationId) {
   return participantModel.getByConversation(conversationId);
 }
 
-export async function getMessages(conversationId, { before, limit }) {
+export async function getMessages(conversationId, { before, limit }, user = null) {
+  // Non-admin viewers never receive internal notes (filtered in SQL).
+  const isAdmin = !!user && (user.role === 'IT Admin' || !!user.isRoot);
   // Model returns newest-first (cursor pagination fetches the newest page of a
   // window); the chat UI and export expect chronological order.
-  const messages = await messageModel.getByConversation(conversationId, { before, limit });
+  const messages = await messageModel.getByConversation(conversationId, { before, limit, isAdmin });
   return messages.reverse();
 }
 

@@ -10,6 +10,7 @@ const ConversationSidebar = forwardRef(function ConversationSidebar({
   onSelect,
   loading,
   onNew,
+  canCreate = true,
   isRoot = false,
   onOpenArchive,
   onOpenOversight,
@@ -157,14 +158,16 @@ const ConversationSidebar = forwardRef(function ConversationSidebar({
                 </motion.button>
               </>
             )}
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={onNew}
-              className="p-2 rounded-lg bg-[color:var(--ui-violet-strong)]/20 text-[color:var(--ui-violet-hi)] hover:bg-[color:var(--ui-violet-strong)]/30 transition-colors"
-            >
-              <Plus size={16} />
-            </motion.button>
+            {canCreate && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={onNew}
+                className="p-2 rounded-lg bg-[color:var(--ui-violet-strong)]/20 text-[color:var(--ui-violet-hi)] hover:bg-[color:var(--ui-violet-strong)]/30 transition-colors"
+              >
+                <Plus size={16} />
+              </motion.button>
+            )}
           </div>
         </div>
 
@@ -217,7 +220,7 @@ const ConversationSidebar = forwardRef(function ConversationSidebar({
                   <p className="text-sm tt-muted mb-3">
                     {loading ? 'Loading conversations…' : 'No conversations yet'}
                   </p>
-                  {!loading && (
+                  {!loading && canCreate && (
                     <button
                       onClick={onNew}
                       className="glass-btn glass-btn-primary text-xs px-4 py-2 inline-flex items-center gap-1.5"

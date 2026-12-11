@@ -454,17 +454,27 @@ try {
 const staffUserCreate = await api('POST', '/users', { name: 'X', email: 'x@x.com', password: '12345678' }, staffToken);
 assertStatus(staffUserCreate.status, 403, 'Staff blocked from user creation');
 
-// Read-Only gets field-restricted user list (GAP-6: id/name/role/dept_id/department, no email)
+// Read-Only is a read-everything role: full directory (emails, roles).
 const roUsers = await api('GET', '/users', null, readonlyToken);
-assertStatus(roUsers.status, 200, 'Read-Only gets users (field-restricted)');
+assertStatus(roUsers.status, 200, 'Read-Only gets users');
 assert(Array.isArray(roUsers.data), 'Read-Only users returns array');
 if (roUsers.data.length > 0) {
   const roUser = roUsers.data[0];
   assert('id' in roUser, 'Read-Only user has id');
   assert('name' in roUser, 'Read-Only user has name');
   assert('role' in roUser, 'Read-Only user has role');
-  assert('dept_id' in roUser, 'Read-Only user has dept_id');
-  assert('email' in roUser === false, 'Read-Only user has NO email (field-restricted)');
+  assert('email' in roUser, 'Read-Only user has email (full directory)');
+}
+// Staff gets the minimal picker shape only: no email, no role, no dept_id.
+const staffUsers = await api('GET', '/users', null, staffToken);
+assertStatus(staffUsers.status, 200, 'Staff gets users');
+assert(Array.isArray(staffUsers.data), 'Staff users returns array');
+if (staffUsers.data.length > 0) {
+  const staffUser = staffUsers.data[0];
+  assert('id' in staffUser && 'name' in staffUser, 'Staff user has id + name');
+  assert('department' in staffUser, 'Staff user has department');
+  assert('email' in staffUser === false, 'Staff user has NO email');
+  assert('role' in staffUser === false, 'Staff user has NO role');
 }
 // Read-Only CANNOT delete users
 const roUserDelete = await api('DELETE', '/users/test', null, readonlyToken);
@@ -676,27 +686,35 @@ try {
   assert(Array.isArray(myLeaveReqs.data), 'My leave requests returns array');
   assert(myLeaveReqs.data.some(r => r.id === leaveReqId), 'my leave includes the submitted row');
 
-  // Manager can read their department's pending inbox.
+  // Leave Approvals is ROOT-ONLY (2026-12): a Department Manager can no
+  // longer read the inbox or decide requests.
   const pend = await api('GET', '/leave-requests/pending', null, mgrToken);
-  assertStatus(pend.status, 200, 'Manager GET /pending');
-  assert(Array.isArray(pend.data), 'Manager pending returns array');
-  assert(pend.data.some(r => r.id === leaveReqId), 'pending inbox includes the submitted row');
+  assertStatus(pend.status, 403, 'Manager GET /pending is forbidden (root-only inbox)');
+  assertStatus((await api('GET', '/leave-requests/pending', null, adminToken)).status, 403,
+    'non-root IT Admin GET /pending is forbidden');
 
-  // Manager can decide the request.
+  // Root can read the inbox and decide the request.
+  const rootPend = await api('GET', '/leave-requests/pending', null, rootToken);
+  assertStatus(rootPend.status, 200, 'Root GET /pending');
+  assert(Array.isArray(rootPend.data), 'Root pending returns array');
+  assert(rootPend.data.some(r => r.id === leaveReqId), 'pending inbox includes the submitted row');
+
   const decideLeave = await api('PUT', `/leave-requests/${leaveReqId}/decide`, {
     decision: 'Approved'
-  }, mgrToken);
-  assertStatus(decideLeave.status, 200, 'Manager decides leave request');
+  }, rootToken);
+  assertStatus(decideLeave.status, 200, 'Root decides leave request');
+  assertStatus((await api('PUT', `/leave-requests/${leaveReqId}/decide`, {
+    decision: 'Denied'
+  }, adminToken)).status, 403, 'non-root IT Admin cannot decide leave');
 
   // Re-read via /mine to confirm the decision propagated to the requester's view.
   const decidedMine = await api('GET', '/leave-requests/mine', null, staffLToken);
   assertStatus(decidedMine.status, 200, 'Staff re-reads my leave after decision');
   assert(decidedMine.data.some(r => r.id === leaveReqId && r.status === 'Approved'), 'mine shows Approved after decision');
 
-  // Read-Only can read the inbox (read-everything role).
+  // Read-Only can no longer read the approvals inbox.
   const roLeaveReqs = await api('GET', '/leave-requests/pending', null, readonlyToken);
-  assertStatus(roLeaveReqs.status, 200, 'Read-Only GET /pending');
-  assert(Array.isArray(roLeaveReqs.data), 'Read-Only pending returns array');
+  assertStatus(roLeaveReqs.status, 403, 'Read-Only GET /pending is forbidden (root-only inbox)');
 } finally {
   // Runs on success AND when a mid-phase throw aborts the phase, so an aborted
   // run no longer leaves the seed department + users behind (the leave row is

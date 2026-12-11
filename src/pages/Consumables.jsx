@@ -8,7 +8,8 @@ import ScrollArea from '../components/glass/ScrollArea';
 import toast from 'react-hot-toast';
 
 export default function Consumables() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const isReadOnly = user?.role === 'Read-Only';
   const { fetchData } = useApi();
   const [items, setItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -77,7 +78,8 @@ export default function Consumables() {
       {error && <div className="glass-badge glass-badge-red p-3 rounded-xl text-sm font-bold flex items-center gap-2"><AlertTriangle size={14}/> {error}</div>}
       {success && <div className="glass-card border-l-4 border-[color:var(--status-success-strong)]/50 p-4 flex items-center gap-2"><CheckCircle2 size={18} className="text-[color:var(--status-success-hi)]"/> <span className="text-[color:var(--status-success-hi)] text-sm font-medium">{success}</span></div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className={`grid grid-cols-1 gap-6 ${isReadOnly ? '' : 'lg:grid-cols-3'}`}>
+        {!isReadOnly && (
         <div className="lg:col-span-1">
           <div className="glass-card p-6 sticky top-6">
             <h2 className="text-lg font-bold tt mb-4 flex items-center gap-2"><Package className="text-[color:var(--status-info)]" size={20}/> Add New Item</h2>
@@ -92,8 +94,9 @@ export default function Consumables() {
             </form>
           </div>
         </div>
+        )}
 
-        <div className="lg:col-span-2 space-y-4">
+        <div className={`${isReadOnly ? '' : 'lg:col-span-2'} space-y-4`}>
           <div className="glass-card p-4 flex items-center gap-2">
             <Search size={16} className="tt-muted" />
             <input type="text" placeholder="Search supplies..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="glass-input border-0 bg-transparent px-0" />
@@ -129,13 +132,17 @@ export default function Consumables() {
                         )}
                       </td>
                       <td className="p-4">
-                        <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => handleAdjustStock(item.id, -1)} className="glass-btn glass-btn-danger p-1.5 cursor-pointer"><Minus size={14}/></button>
-                          <button onClick={() => handleAdjustStock(item.id, 1)} className="glass-btn p-1.5 cursor-pointer" style={{background:'rgba(34,197,94,0.3)', borderColor:'rgba(34,197,94,0.3)'}}><Plus size={14}/></button>
-                        </div>
+                        {!isReadOnly && (
+                          <div className="flex items-center justify-center gap-2">
+                            <button onClick={() => handleAdjustStock(item.id, -1)} className="glass-btn glass-btn-danger p-1.5 cursor-pointer"><Minus size={14}/></button>
+                            <button onClick={() => handleAdjustStock(item.id, 1)} className="glass-btn p-1.5 cursor-pointer" style={{background:'rgba(34,197,94,0.3)', borderColor:'rgba(34,197,94,0.3)'}}><Plus size={14}/></button>
+                          </div>
+                        )}
                       </td>
                       <td className="p-4 text-center">
-                        <button onClick={() => handleDelete(item.id)} className="tt-muted hover:text-[color:var(--status-danger)] transition-colors p-1 cursor-pointer"><Trash2 size={16} /></button>
+                        {!isReadOnly && (
+                          <button onClick={() => handleDelete(item.id)} className="tt-muted hover:text-[color:var(--status-danger)] transition-colors p-1 cursor-pointer"><Trash2 size={16} /></button>
+                        )}
                       </td>
                     </tr>
                   ))

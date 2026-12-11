@@ -5,6 +5,7 @@ import { getDb } from '../database.js';
 import { withTransaction } from '../db/transactions.js';
 import * as assetModel from '../models/assetModel.js';
 import * as lifecycleModel from '../models/assetLifecycleModel.js';
+import AppError from '../utils/AppError.js';
 import { emit } from './notificationEvents.js';
 import { logChange } from './activityLogService.js';
 
@@ -65,6 +66,27 @@ export async function create(assetData, file, req) {
       assignedToUserId: safeUserId,
     });
   }
+}
+
+// Scan Station: resolve a scanned tag (asset business id first, then serial
+// number) and deploy it to the selected user. One endpoint so the UI never
+// needs to guessed at a kit id. Admin/root only at the route layer.
+export async function scanAssign(assetTag, userId, req) {
+  const db = await getDb();
+  const tag = String(assetTag || '').trim();
+  if (!tag) throw new AppError('Asset tag is required.', 400);
+
+  const asset = await db.get(
+    'SELECT * FROM assets WHERE id = ? OR serial_number = ? LIMIT 1',
+    [tag, tag]
+  );
+  if (!asset) throw new AppError(`No asset found for tag "${tag}".`, 404);
+
+  const user = await db.get('SELECT id, name, dept_id FROM users WHERE id = ?', [userId]);
+  if (!user) throw new AppError('Selected user not found.', 404);
+
+  await transfer(asset.id, user.id, user.dept_id ?? null, `Scanned at Scan Station for ${user.name}.`, req?.log, req);
+  return { id: asset.id, model: asset.model, type: asset.type, user_id: user.id, user_name: user.name };
 }
 
 export async function transfer(id, newUserId, newDeptId, transferNotes, logger, req) {

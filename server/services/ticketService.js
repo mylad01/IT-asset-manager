@@ -7,6 +7,7 @@ import * as ticketModel from '../models/ticketModel.js';
 import * as ticketCommentModel from '../models/ticketCommentModel.js';
 import { emit } from './notificationEvents.js';
 import { logChange } from './activityLogService.js';
+import AppError from '../utils/AppError.js';
 
 export async function getMyTickets(userId) {
   return ticketModel.getByUserId(userId);
@@ -147,6 +148,11 @@ export async function getComments(ticketId, isITAdmin) {
 }
 
 export async function addComment(ticketId, userId, text, isInternal, logger, req) {
+  // Private notes are an admin-only tool: reject before anything is written.
+  const senderIsAdmin = req?.user ? (req.user.role === 'IT Admin' || !!req.user.isRoot) : false;
+  if (isInternal && !senderIsAdmin) {
+    throw new AppError('Only IT Admins can send private notes.', 403);
+  }
   const db = await getDb();
   return withTransaction(db, async (txn) => {
     await ticketCommentModel.markAsRead(ticketId, userId);

@@ -51,8 +51,11 @@ export function initWebSocketServer(server) {
             const decoded = jwt.verify(message.token, env.JWT_SECRET);
             const userId = decoded.id;
             
-            // Bind socket to user
+            // Bind socket to user (role/isRoot come from the signed token so
+            // room broadcasts can filter admin-only content, e.g. internal notes).
             ws.userId = userId;
+            ws.role = decoded.role;
+            ws.isRoot = decoded.isRoot === true;
             if (!userSockets.has(userId)) {
               userSockets.set(userId, new Set());
             }
@@ -254,12 +257,13 @@ function cleanupWsConversations(ws) {
   }
 }
 
-export function broadcastToConversation(conversationId, data, excludeWs = null) {
+export function broadcastToConversation(conversationId, data, excludeWs = null, filter = null) {
   const room = conversationRooms.get(roomKey(conversationId));
   if (!room) return;
 
   const message = JSON.stringify(data);
   for (const ws of room) {
+    if (filter && !filter(ws)) continue;
     if (ws !== excludeWs && ws.readyState === WebSocketReadyState.OPEN) {
       try {
         ws.send(message);

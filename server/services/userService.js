@@ -6,13 +6,14 @@ import { logChange } from './activityLogService.js';
 // kept for future audit. getAll(req) is the only export that inspects req.user.
 export async function getAll(req) {
   const users = await userModel.getAll();
-  // Non-admin callers (Staff, Read-Only) get field-restricted responses:
-  // id/name/role/dept_id/department — no email. Admin/root see the full directory.
+  // Full directory: IT Admin, root and Read-Only (read-everything).
+  // Staff only needs display rows for pickers — never emails, roles or the
+  // full account roster. Field-restrict to what those screens render.
   const isAdminOrRoot = req && req.user && (req.user.role === 'IT Admin' || req.user.isRoot);
-  if (!isAdminOrRoot) {
-    return users.map(({ id, name, role, dept_id, department }) => ({ id, name, role, dept_id, department }));
+  if (isAdminOrRoot || (req && req.user && req.user.role === 'Read-Only')) {
+    return users;
   }
-  return users;
+  return users.map(({ id, name, department }) => ({ id, name, department }));
 }
 
 export async function getAdmins() {

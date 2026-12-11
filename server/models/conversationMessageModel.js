@@ -1,7 +1,7 @@
 import { getDb } from '../database.js';
 import { withBoolFlags, withBoolFlagsAll, MESSAGE_FLAGS } from '../utils/serializeFlags.js';
 
-export async function getByConversation(conversationId, { before, limit = 50 } = {}) {
+export async function getByConversation(conversationId, { before, limit = 50, isAdmin = false } = {}) {
   const db = await getDb();
   let query = `
     SELECT cm.*, u.name as user_name, u.email as user_email, u.role as user_role,
@@ -23,6 +23,12 @@ export async function getByConversation(conversationId, { before, limit = 50 } =
   // Tombstoned messages are filtered everywhere (oversight counts them
   // separately); the cursors are id-based so filtering after paging is safe.
   query += ' AND cm.deleted_at IS NULL';
+
+  // Internal notes are visible to IT Admin / root only. Filtering in SQL
+  // (not after paging) keeps the page size stable for non-admin viewers.
+  if (!isAdmin) {
+    query += ' AND cm.is_internal = 0';
+  }
 
   // Order by id (not created_at): ids are monotonic so same-second messages
   // keep a stable order, and the `before` cursor is id-based too.
@@ -133,18 +139,20 @@ export async function countAfter(conversationId, timestamp) {
   return result.count;
 }
 
-export async function searchInConversation(conversationId, query) {
+export async function searchInConversation(conversationId, query, { isAdmin = false } = {}) {
   const db = await getDb();
   const searchTerm = `%${query}%`;
-  return db.all(
-    `SELECT cm.id, cm.content, cm.created_at, u.name as user_name
+  const params = [conversationId, searchTerm];
+  let sql = `SELECT cm.id, cm.content, cm.created_at, u.name as user_name
      FROM conversation_messages cm
      LEFT JOIN users u ON cm.user_id = u.id
-     WHERE cm.conversation_id = ? AND cm.content LIKE ? AND cm.deleted_at IS NULL
-     ORDER BY cm.created_at DESC
-     LIMIT 50`,
-    [conversationId, searchTerm]
-  );
+     WHERE cm.conversation_id = ? AND cm.content LIKE ? AND cm.deleted_at IS NULL`;
+  // Internal notes stay out of non-admin search results.
+  if (!isAdmin) {
+    sql += ' AND cm.is_internal = 0';
+  }
+  sql += ' ORDER BY cm.created_at DESC LIMIT 50';
+  return db.all(sql, params);
 }
 
 export async function getAllForExport(conversationId) {

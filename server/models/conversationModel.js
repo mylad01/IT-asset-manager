@@ -1,7 +1,7 @@
 import { getDb } from '../database.js';
 import { withBoolFlags, withBoolFlagsAll, CONVERSATION_FLAGS } from '../utils/serializeFlags.js';
 
-export async function getAll(userId, { type, archived, search, page = 1, limit = 50 } = {}) {
+export async function getAll(userId, { type, archived, search, page = 1, limit = 50, isAdmin = false } = {}) {
   const db = await getDb();
   const conditions = ['cp.user_id = ?'];
   const params = [userId];
@@ -42,12 +42,14 @@ export async function getAll(userId, { type, archived, search, page = 1, limit =
        WHERE cm2.conversation_id = c.id
        AND cm2.user_id != ?
        AND cm2.created_at > cr.last_read_at
+       AND cm2.is_internal = 0
        AND cr.user_id = ?) as unread_count,
       (SELECT COUNT(*) FROM conversation_participants WHERE conversation_id = c.id) as participant_count
      FROM conversations c
      INNER JOIN conversation_participants cp ON c.id = cp.conversation_id
      LEFT JOIN conversation_messages cm ON cm.conversation_id = c.id
        AND cm.id = (SELECT MAX(id) FROM conversation_messages WHERE conversation_id = c.id)
+       ${isAdmin ? '' : 'AND cm.is_internal = 0'}
      LEFT JOIN users u ON cm.user_id = u.id
      ${where}
      GROUP BY c.id

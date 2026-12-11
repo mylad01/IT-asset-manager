@@ -100,7 +100,7 @@ export default function LeaveDropzone({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold tt-label uppercase tracking-wider">Attachments <span className="text-[color:var(--status-danger)]">*</span></label>
+        <label className="text-xs font-bold tt-label uppercase tracking-wider">Attachments <span className="text-[10px] font-normal normal-case tt-muted">(optional)</span></label>
         <span className="text-[10px] tt-muted">Up to {maxFiles} files, {maxSize === 10 * 1024 * 1024 ? '10 MB' : maxSize} each · JPG, PNG, WebP, GIF, PDF</span>
       </div>
 

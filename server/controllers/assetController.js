@@ -35,6 +35,12 @@ export async function create(req, res) {
   res.status(201).json({ message: 'Asset added', id: req.body.id });
 }
 
+export async function scan(req, res) {
+  const { assetTag, userId } = req.body;
+  const result = await assetService.scanAssign(assetTag, userId, req);
+  res.json({ message: 'Asset scanned and assigned successfully.', asset: result });
+}
+
 export async function transfer(req, res) {
   const { new_user_id, new_dept_id, transfer_notes } = req.body;
   await assetService.transfer(req.params.id, new_user_id, new_dept_id, transfer_notes, req.log, req);

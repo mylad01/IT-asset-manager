@@ -1,7 +1,7 @@
 import express from 'express';
 import { leaveUpload, MAX_FILES, leaveMulterMessage } from '../config/leaveUpload.js';
 import * as leaveRequestController from '../controllers/leaveRequestController.js';
-import { verifyToken, requireAdmin, requireLeaveSubmitter, requireLeaveReader, requireLeaveApprover } from '../middleware/authMiddleware.js';
+import { verifyToken, requireAdmin, requireLeaveSubmitter, requireRoot } from '../middleware/authMiddleware.js';
 import { writeLimiter } from '../middleware/rateLimiters.js';
 import validate from '../middleware/validate.js';
 import { discardUploaded } from '../utils/uploadSafety.js';
@@ -57,10 +57,13 @@ router.post('/on-behalf',
   withFileCleanup(validate(onBehalfSchema)),
   leaveRequestController.submitOnBehalf);
 router.get('/mine', verifyToken, leaveRequestController.mine);
-router.get('/pending', verifyToken, requireLeaveReader, validate(pendingQuerySchema, 'query'), leaveRequestController.pending);
+// Approval inbox + decisions are ROOT-ONLY (2026-12): Leave Approvals is a
+// root-admin duty. Non-root IT Admins, Department Managers and Read-Only
+// accounts cannot read the inbox or approve/reject leave requests.
+router.get('/pending', verifyToken, requireRoot, validate(pendingQuerySchema, 'query'), leaveRequestController.pending);
 router.get('/pending-count', verifyToken, leaveRequestController.pendingCount);
-router.get('/coverage', verifyToken, requireLeaveReader, validate(coverageQuerySchema, 'query'), leaveRequestController.coverage);
-router.put('/:id/decide', verifyToken, requireLeaveApprover, writeLimiter, validate(decideSchema), leaveRequestController.decide);
+router.get('/coverage', verifyToken, requireRoot, validate(coverageQuerySchema, 'query'), leaveRequestController.coverage);
+router.put('/:id/decide', verifyToken, requireRoot, writeLimiter, validate(decideSchema), leaveRequestController.decide);
 router.get('/:id', verifyToken, leaveRequestController.getById);
 router.get('/:id/attachments/:idx', verifyToken, leaveRequestController.downloadAttachment);
 

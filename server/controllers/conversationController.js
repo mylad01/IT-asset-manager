@@ -7,7 +7,7 @@ import { getDb } from '../database.js';
 import AppError from '../utils/AppError.js';
 
 export async function list(req, res) {
-  const result = await conversationService.getConversations(req.user.id, req.validated);
+  const result = await conversationService.getConversations(req.user.id, req.validated, req.user);
   res.json(result);
 }
 
@@ -118,7 +118,7 @@ export async function removeParticipant(req, res) {
 }
 
 export async function getMessages(req, res) {
-  const messages = await conversationService.getMessages(req.params.id, req.validated);
+  const messages = await conversationService.getMessages(req.params.id, req.validated, req.user);
   res.json(messages);
 }
 

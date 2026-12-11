@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const queryLogsSchema = z.object({
   entity_type: z.enum(['asset', 'ticket', 'consumable', 'user', 'kit']).optional(),
-  action: z.enum(['create', 'update', 'delete', 'transfer', 'assign', 'dispatch', 'status_change', 'comment', 'audit_note', 'stock_adjust']).optional(),
+  action: z.enum(['create', 'update', 'delete', 'transfer', 'assign', 'dispatch', 'status_change', 'comment', 'login', 'audit_note', 'stock_adjust']).optional(),
   user_id: z.coerce.number().int().positive().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
